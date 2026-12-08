@@ -51,6 +51,8 @@ const TABLAS = {
   cor_envios: { art: "el", nom: "aviso", grupo: "Correo institucional", filtro: "Avisos al personal" },
   cor_listas: { art: "la", nom: "lista de correos", grupo: "Correo institucional", filtro: "Listas de correos" },
   internet_servicios: { art: "el", nom: "enlace de internet", grupo: "Enlaces de internet", filtro: "Enlaces de internet" },
+  smss_configuracion: { art: "la", nom: "lectura de mensajes SMS", grupo: "Ubicación de portátiles", filtro: "Configuración de la lectura" },
+  smss: { art: "el", nom: "mensaje SMS", grupo: "Ubicación de portátiles", filtro: "Lecturas de mensajes SMS" },
 };
 
 const ACCIONES = {
@@ -60,6 +62,7 @@ const ACCIONES = {
   INICIO_SESION: "Inicios de sesión",
   CIERRE_SESION: "Cierres de sesión",
   INICIO_FALLIDO: "Intentos fallidos de inicio de sesión",
+  LECTURA_SMS: "Lecturas de mensajes SMS",
 };
 
 const ETIQUETAS = {
@@ -98,6 +101,9 @@ const ETIQUETAS = {
   total: "Destinatarios", enviados: "Enviados", errores: "Errores", dominio: "Dominio", origen: "Origen de la lista",
   id_servicio: "Identificación del servicio", id_suscriptor: "Identificación del suscriptor", direccion_red: "Dirección de red",
   mascara_red: "Máscara", gateway_red: "Gateway", broadcast_red: "Broadcast",
+  ruta: "Carpeta de los mensajes", lectura_automatica: "Lectura automática cada minuto",
+  archivos: "Archivos en la carpeta", nuevos: "Mensajes nuevos", ya_leidos: "Ya leídos", errores: "No se pudieron leer",
+  vinculados: "Vinculados a su equipo",
 };
 
 // Campo → catálogo para mostrar la descripción en lugar del código
@@ -193,6 +199,7 @@ function frase(e) {
 
   switch (e.accion) {
     case "INICIO_SESION": return "inició sesión";
+    case "LECTURA_SMS": return `leyó la carpeta de los mensajes SMS: <a href="#/portatiles">${esc(e.descripcion || "")}</a>`;
     case "CIERRE_SESION": return "cerró sesión";
     case "INICIO_FALLIDO": {
       const motivo = e.despues?.motivo ? ` (${esc(e.despues.motivo.toLowerCase())})` : "";
@@ -246,6 +253,10 @@ function frase(e) {
       return `asignó el equipo ${disp} a ${quien ? `<a href="#/usuarios/${esc(e.despues.id_asignado)}">${esc(quien)}</a>` : "otra persona"}`;
     }
     return `modificó el equipo ${disp}`;
+  }
+
+  if (e.tabla === "smss_configuracion") {
+    return `cambió la lectura de los mensajes SMS: <a href="#/portatiles/configuracion">${esc(e.despues?.ruta || e.descripcion || "")}</a>`;
   }
 
   if (e.tabla === "internet_servicios") {

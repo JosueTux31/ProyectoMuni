@@ -2063,3 +2063,50 @@ button.cifra { font: inherit; text-align: left; cursor: pointer; }
   .calculo-red__datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .aviso--ip { margin: 0 14px 14px; }
 }
+
+/* =====================================================================
+   Módulo 7: ubicación de portátiles
+   ===================================================================== */
+.modulo--portatiles .modulo__icono { background: var(--verde-50); color: var(--verde-700); }
+.saludo--acciones { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.mapa-portatiles { height: 460px; border-bottom: 1px solid var(--linea-2); background: var(--fondo, #eef2ef); }
+.aviso--mapa { margin: 16px 20px; }
+.recorrido-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 20px; font-size: 14px; color: var(--tinta-2); }
+.recorrido-resumen:empty { display: none; }
+.recorrido-resumen > .ic { color: var(--verde-700); }
+.recorrido-resumen .leyenda { margin-left: auto; }
+.recorrido-resumen .leyenda > span { display: inline-flex; align-items: center; gap: 6px; }
+.muestra-color { display: inline-block; flex: none; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; vertical-align: -1px;
+  background: var(--color, var(--verde-700)); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--linea); }
+.muestra-color--inicio { background: #fff; box-shadow: 0 0 0 3px var(--tinta-2); width: 10px; height: 10px; }
+.muestra-color--grande { width: 16px; height: 16px; background: var(--tinta-2); }
+.filtros--recorrido .campo { width: 210px; }
+.filtros--recorrido .campo--ancho { width: 240px; }
+.filtros__botones { display: flex; gap: 8px; }
+.rangos { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.rangos .chip { padding: 4px 12px; border: 1px solid var(--linea); border-radius: 999px; background: var(--superficie); font: inherit; font-size: 13px;
+  color: var(--tinta-2); cursor: pointer; }
+.rangos .chip:hover { border-color: var(--verde-700); color: var(--verde-700); }
+.exportar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px; font-size: 13.5px; color: var(--tinta-2); }
+.popup-portatil { display: grid; gap: 3px; font: 13px/1.4 inherit; min-width: 210px; }
+.popup-portatil strong { font-size: 14px; }
+.popup-portatil__boton { display: inline-block; margin-top: 8px; font-weight: 700; }
+.texto-ayuda p { margin: 0 0 10px; color: var(--tinta-2); max-width: 75ch; }
+#form-lectura .casilla { margin-top: 12px; }
+.en-vivo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--verde-700) !important; font-weight: 600; }
+.en-vivo:empty { display: none; }
+.en-vivo__punto { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--verde-600); animation: en-vivo-latido 2s ease-in-out infinite; }
+.en-vivo--falla { color: var(--ocre) !important; }
+.en-vivo--falla .en-vivo__punto { background: var(--ocre); animation: none; }
+@keyframes en-vivo-latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(38, 114, 85, .45); } 50% { box-shadow: 0 0 0 6px rgba(38, 114, 85, 0); } }
+.marcador-nuevo { transform-box: fill-box; transform-origin: center; animation: marcador-nuevo .7s ease-in-out 4; }
+@keyframes marcador-nuevo { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.8); } }
+@media (prefers-reduced-motion: reduce) { .en-vivo__punto, .marcador-nuevo { animation: none; } }
+.ejemplo-sms { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--verde-50); border: 1px solid var(--linea-2);
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-x: auto; }
+@media (max-width: 640px) {
+  .mapa-portatiles { height: 360px; }
+  .filtros--recorrido .campo, .filtros--recorrido .campo--ancho { width: 100%; }
+  .recorrido-resumen .leyenda { margin-left: 0; }
+  .aviso--mapa { margin: 12px 14px; }
+}

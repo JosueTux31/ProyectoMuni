@@ -1,6 +1,7 @@
 -- =====================================================================
 --  poblarDatosEjemplo.sql - datos de ejemplo de los módulos de usuarios
---  y proveedores, de equipos municipales y de enlaces de internet
+--  y proveedores, de equipos municipales, de enlaces de internet y de
+--  ubicación de portátiles
 --  gestion_redes (MariaDB 10.3 o superior)
 -- ---------------------------------------------------------------------
 --  Llena las tablas que normalmente se llenan desde la página, con datos
@@ -17,6 +18,8 @@
 --    - 38 puertos de switches conectados a sus equipos
 --    - 5 enlaces de internet del proveedor de internet en 5 edificios
 --      (con redes de documentación, que no existen en internet)
+--    - 24 mensajes SMS con la ubicación de 3 portátiles en recorridos
+--      inventados por el centro de Grecia
 --    - cambios, una baja y un funcionario que se retiró, para que el
 --      historial tenga movimientos
 --  Todo pasa por los procedimientos del sistema: se valida igual que en
@@ -726,6 +729,52 @@ DELIMITER ;
 
 /********************************************************************************/
 /*                                                                              */
+/*                           Ubicación de portátiles                            */
+/*                                                                              */
+/********************************************************************************/
+/* Mensajes SMS de ejemplo con la ubicación de tres portátiles: dos son laptops de
+   ejemplo (se vinculan por su nombre en la red) y PTI-90 no está registrada. Los
+   recorridos son inventados, por el centro de Grecia; los números son de ejemplo. */
+SET @muni_sin_auditoria = 0;
+DELIMITER $$
+BEGIN NOT ATOMIC
+  DECLARE v_antes INT DEFAULT 0;
+  IF EXISTS (SELECT 1 FROM information_schema.TABLES
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'smss') THEN
+    SELECT COUNT(*) INTO v_antes FROM smss;
+    CALL sp_smss_insertar('EJEMPLO.001', '2026-11-20 08:00:08', '506', '88200101', '2026-11-20 08:00:00', '2026-11-20 08:00:08', '350000000000001', 'LAP-TI-01', '10.0732410, -84.3118230', 10.0732410, -84.3118230, 'SALIDA DEL PALACIO MUNICIPAL', 'TS\nLAP-TI-01\n10.0732410, -84.3118230\nSALIDA DEL PALACIO MUNICIPAL', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.002', '2026-11-20 08:15:08', '506', '88200101', '2026-11-20 08:15:00', '2026-11-20 08:15:08', '350000000000001', 'LAP-TI-01', '10.0738120, -84.3112540', 10.0738120, -84.3112540, NULL, 'TS\nLAP-TI-01\n10.0738120, -84.3112540', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.003', '2026-11-20 08:30:08', '506', '88200101', '2026-11-20 08:30:00', '2026-11-20 08:30:08', '350000000000001', 'LAP-TI-01', '10.0741050, -84.3105170', 10.0741050, -84.3105170, 'MERCADO MUNICIPAL', 'TS\nLAP-TI-01\n10.0741050, -84.3105170\nMERCADO MUNICIPAL', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.004', '2026-11-20 08:45:08', '506', '88200101', '2026-11-20 08:45:00', '2026-11-20 08:45:08', '350000000000001', 'LAP-TI-01', '10.0747330, -84.3098420', 10.0747330, -84.3098420, NULL, 'TS\nLAP-TI-01\n10.0747330, -84.3098420', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.005', '2026-11-20 09:00:08', '506', '88200101', '2026-11-20 09:00:00', '2026-11-20 09:00:08', '350000000000001', 'LAP-TI-01', '10.0753910, -84.3091760', 10.0753910, -84.3091760, NULL, 'TS\nLAP-TI-01\n10.0753910, -84.3091760', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.006', '2026-11-20 09:15:08', '506', '88200101', '2026-11-20 09:15:00', '2026-11-20 09:15:08', '350000000000001', 'LAP-TI-01', '10.0759280, -84.3084030', 10.0759280, -84.3084030, 'VISITA A OBRA', 'TS\nLAP-TI-01\n10.0759280, -84.3084030\nVISITA A OBRA', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.007', '2026-11-20 09:30:08', '506', '88200101', '2026-11-20 09:30:00', '2026-11-20 09:30:08', '350000000000001', 'LAP-TI-01', '10.0752140, -84.3093520', 10.0752140, -84.3093520, NULL, 'TS\nLAP-TI-01\n10.0752140, -84.3093520', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.008', '2026-11-20 09:45:08', '506', '88200101', '2026-11-20 09:45:00', '2026-11-20 09:45:08', '350000000000001', 'LAP-TI-01', '10.0741880, -84.3108910', 10.0741880, -84.3108910, 'REGRESO AL PALACIO', 'TS\nLAP-TI-01\n10.0741880, -84.3108910\nREGRESO AL PALACIO', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.009', '2026-11-21 13:30:08', '506', '88200101', '2026-11-21 13:30:00', '2026-11-21 13:30:08', '350000000000001', 'LAP-TI-01', '10.0732410, -84.3118230', 10.0732410, -84.3118230, 'SALIDA DEL PALACIO MUNICIPAL', 'TS\nLAP-TI-01\n10.0732410, -84.3118230\nSALIDA DEL PALACIO MUNICIPAL', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.010', '2026-11-21 13:45:08', '506', '88200101', '2026-11-21 13:45:00', '2026-11-21 13:45:08', '350000000000001', 'LAP-TI-01', '10.0724560, -84.3127410', 10.0724560, -84.3127410, NULL, 'TS\nLAP-TI-01\n10.0724560, -84.3127410', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.011', '2026-11-21 14:00:08', '506', '88200101', '2026-11-21 14:00:00', '2026-11-21 14:00:08', '350000000000001', 'LAP-TI-01', '10.0716830, -84.3135290', 10.0716830, -84.3135290, 'BIBLIOTECA MUNICIPAL', 'TS\nLAP-TI-01\n10.0716830, -84.3135290\nBIBLIOTECA MUNICIPAL', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.012', '2026-11-21 10:00:08', '506', '88200102', '2026-11-21 10:00:00', '2026-11-21 10:00:08', '350000000000001', 'LAP-ALCA-01', '10.0731980, -84.3117760', 10.0731980, -84.3117760, 'DESPACHO DE LA ALCALDÍA', 'TS\nLAP-ALCA-01\n10.0731980, -84.3117760\nDESPACHO DE LA ALCALDÍA', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.013', '2026-11-21 10:15:08', '506', '88200102', '2026-11-21 10:15:00', '2026-11-21 10:15:08', '350000000000001', 'LAP-ALCA-01', '10.0726450, -84.3109820', 10.0726450, -84.3109820, NULL, 'TS\nLAP-ALCA-01\n10.0726450, -84.3109820', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.014', '2026-11-21 10:30:08', '506', '88200102', '2026-11-21 10:30:00', '2026-11-21 10:30:08', '350000000000001', 'LAP-ALCA-01', '10.0719320, -84.3101450', 10.0719320, -84.3101450, NULL, 'TS\nLAP-ALCA-01\n10.0719320, -84.3101450', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.015', '2026-11-21 10:45:08', '506', '88200102', '2026-11-21 10:45:00', '2026-11-21 10:45:08', '350000000000001', 'LAP-ALCA-01', '10.0711870, -84.3093260', 10.0711870, -84.3093260, 'REUNIÓN EN EL DISTRITO', 'TS\nLAP-ALCA-01\n10.0711870, -84.3093260\nREUNIÓN EN EL DISTRITO', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.016', '2026-11-21 11:00:08', '506', '88200102', '2026-11-21 11:00:00', '2026-11-21 11:00:08', '350000000000001', 'LAP-ALCA-01', '10.0704950, -84.3085710', 10.0704950, -84.3085710, NULL, 'TS\nLAP-ALCA-01\n10.0704950, -84.3085710', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.017', '2026-11-21 11:15:08', '506', '88200102', '2026-11-21 11:15:00', '2026-11-21 11:15:08', '350000000000001', 'LAP-ALCA-01', '10.0711220, -84.3094870', 10.0711220, -84.3094870, NULL, 'TS\nLAP-ALCA-01\n10.0711220, -84.3094870', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.018', '2026-11-21 11:30:08', '506', '88200102', '2026-11-21 11:30:00', '2026-11-21 11:30:08', '350000000000001', 'LAP-ALCA-01', '10.0722390, -84.3106930', 10.0722390, -84.3106930, NULL, 'TS\nLAP-ALCA-01\n10.0722390, -84.3106930', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.019', '2026-11-21 11:45:08', '506', '88200102', '2026-11-21 11:45:00', '2026-11-21 11:45:08', '350000000000001', 'LAP-ALCA-01', '10.0731560, -84.3116840', 10.0731560, -84.3116840, 'DE VUELTA EN EL DESPACHO', 'TS\nLAP-ALCA-01\n10.0731560, -84.3116840\nDE VUELTA EN EL DESPACHO', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.020', '2026-11-21 14:00:08', '506', '88200190', '2026-11-21 14:00:00', '2026-11-21 14:00:08', '350000000000001', 'PTI-90', '10.0763120, -84.3129870', 10.0763120, -84.3129870, NULL, 'TS\nPTI-90\n10.0763120, -84.3129870', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.021', '2026-11-21 14:15:08', '506', '88200190', '2026-11-21 14:15:00', '2026-11-21 14:15:08', '350000000000001', 'PTI-90', '10.0768540, -84.3138260', 10.0768540, -84.3138260, NULL, 'TS\nPTI-90\n10.0768540, -84.3138260', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.022', '2026-11-21 14:30:08', '506', '88200190', '2026-11-21 14:30:00', '2026-11-21 14:30:08', '350000000000001', 'PTI-90', '10.0774910, -84.3146730', 10.0774910, -84.3146730, 'PORTÁTIL SIN REGISTRAR', 'TS\nPTI-90\n10.0774910, -84.3146730\nPORTÁTIL SIN REGISTRAR', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.023', '2026-11-21 14:45:08', '506', '88200190', '2026-11-21 14:45:00', '2026-11-21 14:45:08', '350000000000001', 'PTI-90', '10.0781350, -84.3154420', 10.0781350, -84.3154420, NULL, 'TS\nPTI-90\n10.0781350, -84.3154420', @ej_id);
+    CALL sp_smss_insertar('EJEMPLO.024', '2026-11-21 15:00:08', '506', '88200190', '2026-11-21 15:00:00', '2026-11-21 15:00:08', '350000000000001', 'PTI-90', '10.0786720, -84.3161980', 10.0786720, -84.3161980, NULL, 'TS\nPTI-90\n10.0786720, -84.3161980', @ej_id);
+    SELECT '***********************************************************************************************' AS ''
+     UNION ALL SELECT CONCAT('¡Mensajes SMS de portátiles nuevos: ', (SELECT COUNT(*) FROM smss) - v_antes, '!')
+     UNION ALL SELECT '***********************************************************************************************';
+  END IF;
+END $$
+DELIMITER ;
+
+/********************************************************************************/
+/*                                                                              */
 /*                     Borrar los procedimientos auxiliares                     */
 /*                                                                              */
 /********************************************************************************/
@@ -751,4 +800,5 @@ SELECT CONCAT_WS(' | ',
   CONCAT((SELECT COUNT(*) FROM dir_macs), ' MAC'),
   CONCAT((SELECT COUNT(*) FROM puertos_switch), ' puertos'),
   CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internet_servicios'), ' tabla de enlaces'),
+  CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'smss'), ' tabla de mensajes SMS'),
   CONCAT((SELECT COUNT(*) FROM aud_auditorias), ' registros de historial')) AS 'Así quedó la base';

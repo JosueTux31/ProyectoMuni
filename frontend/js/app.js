@@ -1,6 +1,6 @@
 // Arranque: inicio de sesión, menú de módulos, estructura, menú lateral y rutas.
 // Módulos de este sistema: usuarios y proveedores, equipos municipales, análisis de logs, correo institucional, licencias y reportes,
-// y enlaces de internet.
+// enlaces de internet y ubicación de portátiles.
 import { CONFIG } from "./config.js";
 import { api, cuandoExpireSesion, ErrorApi, sesion } from "./api.js";
 import {
@@ -26,6 +26,7 @@ import {
 } from "./correo.js";
 import { vistaInicioLicencias, vistaLicCorreo, vistaLicMicroclaudia } from "./licencias.js";
 import { vistaEnlace, vistaEnlaceNuevo, vistaEnlaces, vistaInicioInternet } from "./internet.js";
+import { vistaConfiguracionPortatiles, vistaInicioPortatiles, vistaRecorrido } from "./portatiles.js";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -153,6 +154,7 @@ const MODULOS = {
   correo: { nombre: "Correo institucional", inicio: "#/correo", icono: "correo", soloAdmin: true },
   licencias: { nombre: "Licencias y reportes", inicio: "#/licencias", icono: "licencia", soloAdmin: true },
   internet: { nombre: "Enlaces de internet", inicio: "#/internet", icono: "web" },
+  portatiles: { nombre: "Ubicación de portátiles", inicio: "#/portatiles", icono: "mapa" },
 };
 let moduloActual = null;
 
@@ -163,6 +165,7 @@ function moduloDeRuta(r) {
   if (r === "correo" || r.startsWith("correo/")) return "correo";
   if (r === "licencias" || r.startsWith("licencias/")) return "licencias";
   if (r === "internet" || r.startsWith("internet/")) return "internet";
+  if (r === "portatiles" || r.startsWith("portatiles/")) return "portatiles";
   // Mi perfil se queda en el módulo donde estaba la persona
   if (r === "perfil" || r.startsWith("perfil/")) return moduloActual || "usuarios";
   return "usuarios";
@@ -241,6 +244,11 @@ const RUTAS = [
   // Los tipos de archivo son el mismo catálogo de los equipos
   { patron: /^internet\/catalogos\/(tipos-documentos)$/, vista: (cont, params, ctx) => vistaCatalogo(cont, params, ctx, "red") },
   { patron: /^internet\/auditoria$/, vista: vistaAuditoria, soloAdmin: true },
+  // Ubicación de portátiles (consultar: todos; configurar y leer: administradores)
+  { patron: /^portatiles$/, vista: vistaInicioPortatiles },
+  { patron: /^portatiles\/recorrido$/, vista: vistaRecorrido },
+  { patron: /^portatiles\/configuracion$/, vista: vistaConfiguracionPortatiles, soloAdmin: true },
+  { patron: /^portatiles\/auditoria$/, vista: vistaAuditoria, soloAdmin: true },
 ];
 
 let navegacion = 0;
@@ -372,6 +380,8 @@ async function vistaModulos(cont, _params, ctx) {
         ["licencias de Microclaudia", "cuentas de Google"]) : ""}
       ${tarjeta("internet", "Servicios de internet de cada proveedor: identificación del servicio y del suscriptor, red con máscara, gateway y broadcast, el edificio donde está cada enlace, y sus archivos de configuración de red, infografías y notas.",
         ["enlaces", "edificios con internet"])}
+      ${tarjeta("portatiles", "Ubicación de las portátiles por SMS: lee los mensajes de la carpeta del módem, los guarda en orden cronológico y muestra en el mapa dónde estuvo cada una en un rango de fecha y hora.",
+        ["portátiles", "mensajes con ubicación"])}
     </div>
     ${ctx.esAdmin ? "" : `<div class="aviso aviso--ocre" style="margin-top:20px">${icono("candado")}<span>Su rol permite consultar la información de estos módulos. Los cambios los hace un administrador.</span></div>`}`;
 
@@ -379,7 +389,7 @@ async function vistaModulos(cont, _params, ctx) {
   const pintar = (clave, valores) => {
     cont.querySelectorAll(`[data-datos="${clave}"] b`).forEach((b, i) => { b.textContent = valores[i] ?? "—"; });
   };
-  const [usuarios, proveedores, dispositivos, edificios, importaciones, envios, personal, listasGoogle, enlaces] = await Promise.allSettled([
+  const [usuarios, proveedores, dispositivos, edificios, importaciones, envios, personal, listasGoogle, enlaces, smss] = await Promise.allSettled([
     api("usuarios/", { query: { activo: true } }),
     api("proveedores/", { query: { activo: true } }),
     api("dispositivos/", { query: { activo: true } }),
@@ -389,12 +399,14 @@ async function vistaModulos(cont, _params, ctx) {
     ctx.esAdmin ? api("correo/personal/") : Promise.resolve([]),
     ctx.esAdmin ? api("correo/listas/", { query: { origen: "GOOGLE" } }) : Promise.resolve([]),
     api("internet/enlaces/"),
+    api("portatiles/configuracion/"),
   ]);
   if (!ctx.vigente()) return;
   const n = (r) => (r.status === "fulfilled" ? r.value.length : null);
   pintar("usuarios", [n(usuarios), n(proveedores)]);
   pintar("red", [n(dispositivos), n(edificios)]);
   pintar("internet", [n(enlaces), enlaces.status === "fulfilled" ? new Set(enlaces.value.map((e) => e.id_predio)).size : null]);
+  pintar("portatiles", smss.status === "fulfilled" ? [smss.value.cantidad_portatiles, smss.value.cantidad_mensajes] : [null, null]);
   if (ctx.esAdmin) {
     const eventos = importaciones.status === "fulfilled"
       ? importaciones.value.reduce((s, x) => s + (Number(x.total_eventos) || 0), 0).toLocaleString("es-CR") : null;

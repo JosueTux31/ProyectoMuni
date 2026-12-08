@@ -5,8 +5,9 @@
 --  Borra definitivamente los equipos que tienen «DATO DE EJEMPLO» en
 --  observaciones (con sus IP, MAC, líneas, IMEI, herramientas, roles,
 --  puertos y archivos), los enlaces de internet de los proveedores de
---  ejemplo (con sus archivos), y los funcionarios y proveedores de
---  ejemplo (con sus teléfonos, correos y claves).
+--  ejemplo (con sus archivos), los mensajes SMS de las portátiles de
+--  ejemplo, y los funcionarios y proveedores de ejemplo (con sus
+--  teléfonos, correos y claves).
 --  Los departamentos, la geografía y los catálogos se quedan: sirven
 --  igual para los datos reales. El historial también se queda.
 --  Uso:  mariadb -u admin_db -p < pruebas/borrarDatosEjemplo.sql
@@ -17,6 +18,18 @@ SET NAMES utf8mb4;
 SET collation_connection = @@collation_database;
 SET @muni_usuario_id = NULL, @muni_usuario_nombre = 'CARGA DE DATOS DE EJEMPLO', @muni_ip = '127.0.0.1';
 
+-- Mensajes SMS de ejemplo (si está el módulo de ubicación de portátiles): los de
+-- poblarDatosEjemplo.sql y los que se leyeron de la carpeta pruebas/sms_ejemplo
+DELIMITER $$
+BEGIN NOT ATOMIC
+  IF EXISTS (SELECT 1 FROM information_schema.TABLES
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'smss') THEN
+    SELECT COUNT(*) AS mensajes_sms_de_ejemplo_que_se_borran FROM smss WHERE archivo LIKE 'EJEMPLO.%' OR archivo LIKE 'GSM1.EJ%';
+    DELETE FROM smss WHERE archivo LIKE 'EJEMPLO.%' OR archivo LIKE 'GSM1.EJ%';
+    DELETE FROM smss_errores WHERE archivo LIKE 'GSM1.EJ%';
+  END IF;
+END $$
+DELIMITER ;
 SELECT COUNT(*) AS equipos_de_ejemplo_que_se_borran FROM equipos WHERE observaciones LIKE '%DATO DE EJEMPLO%';
 DELETE FROM puertos_switch WHERE id_equipo IN (SELECT id FROM equipos WHERE observaciones LIKE '%DATO DE EJEMPLO%');
 DELETE FROM equipos WHERE observaciones LIKE '%DATO DE EJEMPLO%';

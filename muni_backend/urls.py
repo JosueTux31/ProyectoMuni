@@ -24,6 +24,7 @@ urlpatterns = [
     path("api/logs/", include("apps.logs.urls")),
     path("api/correo/", include("apps.correo.urls")),
     path("api/internet/", include("apps.internet.urls")),
+    path("api/portatiles/", include("apps.portatiles.urls")),
     path("api/consultas/cedula/<str:numero>/", ConsultaCedulaView.as_view(), name="consulta-cedula"),
 
     # Documentación Swagger
