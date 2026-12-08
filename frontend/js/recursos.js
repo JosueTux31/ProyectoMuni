@@ -16,6 +16,10 @@ function encabezado({ titulo, descripcion, boton, admin }) {
     </div>`;
 }
 
+// Orden de las listas: el código como número y el texto sin distinguir mayúsculas ni tildes
+const comparar = (a, b) => String(a ?? "").localeCompare(String(b ?? ""), "es", { numeric: true, sensitivity: "base" });
+const ORDENES_CATALOGO = { codigo: "Código", az: "Descripción A–Z", za: "Descripción Z–A" };
+
 const buscadorHTML = (placeholder) => `
   <div class="campo campo--buscar">
     <label for="f-buscar">Buscar</label>
@@ -43,6 +47,8 @@ export async function vistaCatalogo(cont, [slug], ctx, modulo = "usuarios") {
     <section class="panel">
       <form class="filtros" role="search" onsubmit="return false">
         ${buscadorHTML("Buscar por descripción o código")}
+        <div class="campo"><label for="f-orden">Ordenar por</label><select id="f-orden">
+          ${Object.entries(ORDENES_CATALOGO).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div>
         <span class="filtros__total" data-total aria-live="polite"></span>
       </form>
       <div data-lista>${cargandoHTML()}</div>
@@ -51,6 +57,10 @@ export async function vistaCatalogo(cont, [slug], ctx, modulo = "usuarios") {
   const lista = cont.querySelector("[data-lista]");
   const buscar = cont.querySelector("#f-buscar");
   const total = cont.querySelector("[data-total]");
+  // Abre como se pidió para cada catálogo (por código o por descripción); la dirección guarda otro orden
+  const selOrden = cont.querySelector("#f-orden");
+  const ordenInicial = def.orden === "codigo" ? "codigo" : "az";
+  selOrden.value = ORDENES_CATALOGO[ctx.query?.get("orden")] ? ctx.query.get("orden") : ordenInicial;
   let filas = [];
   let visibles = [];
 
@@ -69,6 +79,9 @@ export async function vistaCatalogo(cont, [slug], ctx, modulo = "usuarios") {
   function pintar() {
     const q = normalizar(buscar.value.trim());
     visibles = q ? filas.filter((f) => normalizar(`${f[def.llave]} ${f.descripcion} ${f.categoria || ""}`).includes(q)) : filas;
+    const orden = selOrden.value;
+    visibles = [...visibles].sort(orden === "codigo" ? (a, b) => comparar(a[def.llave], b[def.llave])
+      : orden === "za" ? (a, b) => comparar(b.descripcion, a.descripcion) : (a, b) => comparar(a.descripcion, b.descripcion));
     total.textContent = `${visibles.length} de ${filas.length}`;
     if (!visibles.length) {
       lista.innerHTML = vacioHTML({
@@ -128,6 +141,11 @@ export async function vistaCatalogo(cont, [slug], ctx, modulo = "usuarios") {
     if (ok) { toast(`Se eliminó «${r.fila.descripcion}».`); await cargar(); }
   });
   buscar.addEventListener("input", pintar);
+  selOrden.addEventListener("change", () => {
+    const [camino] = location.hash.split("?");
+    history.replaceState(null, "", selOrden.value === ordenInicial ? camino : `${camino}?orden=${selOrden.value}`);
+    pintar();
+  });
 
   await cargar();
 }

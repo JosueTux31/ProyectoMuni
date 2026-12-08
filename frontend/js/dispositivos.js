@@ -449,6 +449,43 @@ export const datosCompletos = (d) => COLUMNAS_CSV
 /** La lista de equipos (con los filtros aplicados) en un CSV para Excel. */
 const csvEquipos = (filas) => textoCsv([COLUMNAS_CSV.map(([t]) => t), ...filas.map((d) => COLUMNAS_CSV.map(([, f]) => f(d) ?? ""))]);
 
+/** Columnas de la tabla de equipos (la lista y los reportes). */
+const COLUMNAS_LISTA = [
+  { titulo: "Equipo", html: celdaDispositivo },
+  { titulo: "Tipo", html: (d) => `${esc(d.tipo_dispositivo)}<span class="secundario">${esc(nombreCategoria(d.categoria))}</span>` },
+  {
+    titulo: "Responsable", clase: "col-opcional",
+    html: (d) => (d.asignado || d.departamento
+      ? `${d.asignado ? `<a href="#/usuarios/${d.id_asignado}">${esc(d.asignado)}</a>` : `<span class="secundario">Sin persona asignada</span>`}<span class="secundario">${esc(d.departamento || "")}</span>`
+      : `<span class="secundario">Sin asignar</span>`),
+  },
+  {
+    titulo: "Ubicación", clase: "col-opcional",
+    html: (d) => (d.edificio || d.ubicacion
+      ? `${esc(d.edificio || "Sin edificio")}<span class="secundario">${esc(d.ubicacion || "")}</span>`
+      : `<span class="secundario">Sin ubicación</span>`),
+  },
+  {
+    titulo: "Red", clase: "col-opcional",
+    html: (d) => (d.ips || d.macs
+      ? `<span class="dato-mono">${d.ips ? resumenDirecciones(d.ips) : "Sin IP"}</span><span class="secundario dato-mono">${resumenDirecciones(d.macs, formatearMac)}</span>`
+      : `<span class="secundario">Sin direcciones</span>`),
+  },
+  {
+    titulo: "Documentos", clase: "col-opcional col-numero",
+    html: (d) => (d.cantidad_documentos ? `${icono("documento", "ic--sm")} ${d.cantidad_documentos}` : `<span class="secundario">—</span>`),
+  },
+  { titulo: "Estado", html: (d) => pastillaEstado(d.activo) },
+];
+
+/** Herramientas de seguridad que son una licencia (todas menos la 1, N/D, como en el formulario), por código. */
+const herramientasConLicencia = (herramientas) => herramientas
+  .filter((h) => h.id_herram !== 1)
+  .sort((a, b) => a.id_herram - b.id_herram);
+
+/** ¿El equipo tiene instalada esa herramienta? (d.herramientas viene como "2,3") */
+const tieneHerramienta = (d, idHerram) => lista(d.herramientas).includes(String(idHerram));
+
 export async function vistaDispositivos(cont, _params, ctx) {
   ctx.migas([{ texto: "Equipos" }]);
   const q = ctx.query || new URLSearchParams();
@@ -476,10 +513,11 @@ export async function vistaDispositivos(cont, _params, ctx) {
         <div class="campo"><label for="d-edificio">Edificio</label><select id="d-edificio" name="id_predio"><option value="">Todos</option></select></div>
         <div class="campo"><label for="d-departamento">Departamento</label><select id="d-departamento" name="cod_departamento"><option value="">Todos</option></select></div>
         <div class="campo campo--ancho"><label for="d-proveedor">Proveedor</label><select id="d-proveedor" name="id_proveedor"><option value="">Todos</option></select></div>
+        <div class="campo"><label for="d-herramienta">Herramienta de seguridad</label><select id="d-herramienta" name="id_herram"><option value="">Todas</option></select></div>
         <div class="campo">
           <label for="d-activo">Estado</label>
           <select id="d-activo" name="activo">
-            <option value="true">Activos</option><option value="false">Inactivos</option><option value="">Todos</option>
+            <option value="">Todos</option><option value="true" selected>Activos</option><option value="false">Inactivos</option>
           </select>
         </div>
         <span class="filtros__total" id="total-dispositivos" aria-live="polite"></span>
@@ -504,6 +542,7 @@ export async function vistaDispositivos(cont, _params, ctx) {
   form.id_predio.insertAdjacentHTML("beforeend", opcionesHTML(opciones(base.edificios, "id_predio")));
   form.cod_departamento.insertAdjacentHTML("beforeend", opcionesHTML(opciones(base.departamentos, "cod_departamento")));
   form.id_proveedor.insertAdjacentHTML("beforeend", opcionesHTML(opciones(proveedores, "id", nombreCompleto)));
+  form.id_herram.insertAdjacentHTML("beforeend", opcionesHTML(opciones(herramientasConLicencia(base.herramientas), "id_herram")));
 
   function llenarTipos() {
     const cat = Number(form.id_categoria.value);
@@ -524,8 +563,8 @@ export async function vistaDispositivos(cont, _params, ctx) {
   }
 
   // Filtros que vienen en la dirección (#/red/dispositivos?id_categoria=2)
-  for (const nombre of ["buscar", "id_categoria", "id_predio", "cod_departamento", "id_proveedor", "activo"]) {
-    if (q.has(nombre)) form[nombre].value = q.get(nombre);
+  for (const nombre of ["buscar", "id_categoria", "id_predio", "cod_departamento", "id_proveedor", "id_herram", "activo"]) {
+    if (q.has(nombre)) form[nombre].value = nombre === "activo" && q.get(nombre) === "todos" ? "" : q.get(nombre);
   }
   llenarTipos();
   if (q.has("tipo_disp")) form.tipo_disp.value = q.get("tipo_disp");
@@ -555,8 +594,10 @@ export async function vistaDispositivos(cont, _params, ctx) {
   async function cargar() {
     const esta = ++consulta;
     const query = { ...Object.fromEntries(FILTROS_LISTA.map((n) => [n, form[n].value.trim()])), id_asignado: idAsignado };
-    // La dirección guarda los filtros para volver a la misma lista
-    const qs = new URLSearchParams(Object.entries(query).filter(([n, v]) => v !== "" && !(n === "activo" && v === "true"))).toString();
+    const herram = form.id_herram.value;
+    // La dirección guarda los filtros para volver a la misma lista («todos» = Todos en Estado)
+    const direccion = { ...query, activo: query.activo === "" ? "todos" : query.activo, id_herram: herram };
+    const qs = new URLSearchParams(Object.entries(direccion).filter(([n, v]) => v !== "" && !(n === "activo" && v === "true"))).toString();
     history.replaceState(null, "", `#/red/dispositivos${qs ? `?${qs}` : ""}`);
     lista.innerHTML = cargandoHTML();
     exportar.disabled = true;
@@ -567,11 +608,13 @@ export async function vistaDispositivos(cont, _params, ctx) {
       return;
     }
     if (esta !== consulta || !ctx.vigente()) return;
+    // Herramienta de seguridad (licencia): los que la tienen instalada
+    if (herram) filas = filas.filter((d) => tieneHerramienta(d, herram));
     total.textContent = `${filas.length} ${filas.length === 1 ? "equipo" : "equipos"}`;
     exportar.disabled = !filas.length;
 
     if (!filas.length) {
-      const hayFiltros = idAsignado || FILTROS_LISTA.some((n) => n !== "activo" && form[n].value);
+      const hayFiltros = idAsignado || herram || FILTROS_LISTA.some((n) => n !== "activo" && form[n].value);
       lista.innerHTML = vacioHTML({
         icono: "red",
         titulo: hayFiltros ? "Ningún equipo coincide con la búsqueda" : "No hay equipos en este estado",
@@ -581,37 +624,7 @@ export async function vistaDispositivos(cont, _params, ctx) {
       return;
     }
 
-    lista.innerHTML = tablaHTML({
-      clicable: true,
-      filas,
-      columnas: [
-        { titulo: "Equipo", html: celdaDispositivo },
-        { titulo: "Tipo", html: (d) => `${esc(d.tipo_dispositivo)}<span class="secundario">${esc(nombreCategoria(d.categoria))}</span>` },
-        {
-          titulo: "Responsable", clase: "col-opcional",
-          html: (d) => (d.asignado || d.departamento
-            ? `${d.asignado ? `<a href="#/usuarios/${d.id_asignado}">${esc(d.asignado)}</a>` : `<span class="secundario">Sin persona asignada</span>`}<span class="secundario">${esc(d.departamento || "")}</span>`
-            : `<span class="secundario">Sin asignar</span>`),
-        },
-        {
-          titulo: "Ubicación", clase: "col-opcional",
-          html: (d) => (d.edificio || d.ubicacion
-            ? `${esc(d.edificio || "Sin edificio")}<span class="secundario">${esc(d.ubicacion || "")}</span>`
-            : `<span class="secundario">Sin ubicación</span>`),
-        },
-        {
-          titulo: "Red", clase: "col-opcional",
-          html: (d) => (d.ips || d.macs
-            ? `<span class="dato-mono">${d.ips ? resumenDirecciones(d.ips) : "Sin IP"}</span><span class="secundario dato-mono">${resumenDirecciones(d.macs, formatearMac)}</span>`
-            : `<span class="secundario">Sin direcciones</span>`),
-        },
-        {
-          titulo: "Documentos", clase: "col-opcional col-numero",
-          html: (d) => (d.cantidad_documentos ? `${icono("documento", "ic--sm")} ${d.cantidad_documentos}` : `<span class="secundario">—</span>`),
-        },
-        { titulo: "Estado", html: (d) => pastillaEstado(d.activo) },
-      ],
-    });
+    lista.innerHTML = tablaHTML({ clicable: true, filas, columnas: COLUMNAS_LISTA });
   }
 
   lista.addEventListener("click", (ev) => {
@@ -627,9 +640,156 @@ export async function vistaDispositivos(cont, _params, ctx) {
   form.buscar.addEventListener("input", debounce(cargar, 300));
   form.id_categoria.addEventListener("change", () => { llenarTipos(); llenarMarcas(); cargar(); });
   form.tipo_disp.addEventListener("change", () => { llenarMarcas(); cargar(); });
-  ["id_marca", "id_predio", "cod_departamento", "id_proveedor", "activo"].forEach((n) => form[n].addEventListener("change", cargar));
+  ["id_marca", "id_predio", "cod_departamento", "id_proveedor", "id_herram", "activo"].forEach((n) => form[n].addEventListener("change", cargar));
 
   await cargar();
+}
+
+/* =====================================================================
+   Reportes: equipos que tienen cada herramienta de seguridad (licencia)
+   #/red/reportes?id_herram=2&activo=todos&buscar=...
+   ===================================================================== */
+const COLUMNAS_CSV_REPORTE = ["Serie", "Placa", "Categoría", "Tipo", "Marca", "Modelo", "Nombre en la red", "Sistema operativo",
+  "Direcciones IP", "Direcciones MAC", "Edificio", "Ubicación en el edificio", "Departamento", "Funcionario responsable",
+  "Herramientas de seguridad", "Estado"];
+const cantidad = (n) => n.toLocaleString("es-CR");
+const FORMATO_GENERADO = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+const ESTADOS_REPORTE = {
+  "": { opcion: "Todos", cifra: "equipos", titulo: "Activos y dados de baja" },
+  true: { opcion: "Activos", cifra: "equipos activos", titulo: "Equipos activos" },
+  false: { opcion: "Inactivos", cifra: "equipos dados de baja", titulo: "Equipos dados de baja: si todavía tienen la licencia, se puede liberar" },
+};
+
+export async function vistaReportesEquipos(cont, _params, ctx) {
+  ctx.migas([{ texto: "Reportes" }]);
+  const q = ctx.query || new URLSearchParams();
+  cont.innerHTML = `
+    <div class="encabezado encabezado--imp">
+      <div class="encabezado-imp"><span class="insignia-log insignia-log--licencia">${icono("licencia")}</span>
+        <div><h1>Reportes de equipos</h1><p>Equipos que tienen instalada cada herramienta de seguridad o licencia: Bitdefender, Microclaudia, Cisco Umbrella…
+          Elija el reporte; se puede exportar a CSV o imprimir.</p></div></div>
+      <div class="encabezado__acciones no-imprimir">
+        <button type="button" class="btn btn--secundario" data-exportar disabled>${icono("descargar")}Exportar (CSV)</button>
+        <button type="button" class="btn btn--secundario" data-imprimir disabled>${icono("documento")}Imprimir</button>
+      </div>
+    </div>
+    <div data-reporte>${cargandoHTML()}</div>`;
+  const caja = cont.querySelector("[data-reporte]");
+  const exportar = cont.querySelector("[data-exportar]");
+  const imprimir = cont.querySelector("[data-imprimir]");
+
+  let equipos = [];
+  let herramientas = [];
+  try {
+    // Todos los equipos (activos y dados de baja): el estado se filtra aquí
+    [equipos, herramientas] = await Promise.all([api(`${RECURSO}/`), filasCatalogo("herramientas")]);
+  } catch (e) {
+    caja.innerHTML = errorHTML(e.message);
+    return;
+  }
+  if (!ctx.vigente()) return;
+
+  const licencias = herramientasConLicencia(herramientas);
+  if (!licencias.length) {
+    caja.innerHTML = `<section class="panel">${vacioHTML({
+      icono: "escudo", titulo: "Todavía no hay herramientas de seguridad",
+      texto: "Se agregan en Catálogos, Herramientas de seguridad, y se marcan en la ficha de cada equipo.",
+      boton: `<a class="btn btn--secundario" href="#/red/catalogos/herramientas">${icono("escudo")}Herramientas de seguridad</a>`,
+    })}</section>`;
+    return;
+  }
+
+  let idHerram = licencias.some((h) => String(h.id_herram) === q.get("id_herram")) ? q.get("id_herram") : String(licencias[0].id_herram);
+  let estado = q.get("activo") === "todos" ? "" : q.get("activo") === "false" ? "false" : "true";
+  let filas = [];
+
+  caja.innerHTML = `
+    <div class="cifras cifras--chicas cifras--reporte no-imprimir" role="group" aria-label="Reportes" style="--columnas:${Math.min(licencias.length, 6)}">
+      ${licencias.map((h) => `<button type="button" class="cifra cifra--enlace" data-herram="${h.id_herram}" aria-pressed="false"
+        title="Ver el reporte de ${esc(h.descripcion)}"><b data-cuantos>—</b><span>${esc(h.descripcion)}</span><small data-que></small></button>`).join("")}
+    </div>
+    <section class="panel">
+      <div class="panel__cabeza"><div><h2 data-titulo></h2><p data-subtitulo></p></div></div>
+      <form class="filtros no-imprimir" role="search" onsubmit="return false">
+        <div class="campo"><label for="r-herram">Licencia</label><select id="r-herram">
+          ${licencias.map((h) => `<option value="${h.id_herram}">${esc(h.descripcion)}</option>`).join("")}</select></div>
+        <div class="campo"><label for="r-activo">Estado</label><select id="r-activo">
+          ${Object.entries(ESTADOS_REPORTE).map(([v, e]) => `<option value="${v}">${e.opcion}</option>`).join("")}</select></div>
+        <div class="campo campo--buscar"><label for="r-buscar">Buscar</label>
+          <div class="buscador">${icono("buscar")}<input id="r-buscar" type="search" placeholder="Serie, placa, nombre en la red, responsable, IP o MAC" autocomplete="off"></div></div>
+        <span class="filtros__total" data-total aria-live="polite"></span>
+      </form>
+      <div data-lista></div>
+    </section>`;
+
+  const selHerram = caja.querySelector("#r-herram");
+  const selActivo = caja.querySelector("#r-activo");
+  const buscar = caja.querySelector("#r-buscar");
+  const lista_ = caja.querySelector("[data-lista]");
+  selHerram.value = idHerram;
+  selActivo.value = estado;
+  buscar.value = q.get("buscar") || "";
+
+  const enEstado = (d) => estado === "" || Boolean(Number(d.activo)) === (estado === "true");
+  const textoBusqueda = (d) => normalizar([d.serie, d.placa, d.nombre_equipo, d.asignado, d.departamento, d.edificio, d.ubicacion,
+    d.tipo_dispositivo, d.marca, d.modelo, d.ips, d.macs, lista(d.macs).map(formatearMac).join(" ")].join(" "));
+
+  function pintar() {
+    const h = licencias.find((x) => String(x.id_herram) === idHerram);
+    const texto = normalizar(buscar.value.trim());
+    const delEstado = equipos.filter(enEstado);
+    const conLicencia = delEstado.filter((d) => tieneHerramienta(d, idHerram));
+    filas = texto ? conLicencia.filter((d) => textoBusqueda(d).includes(texto)) : conLicencia;
+
+    const ps = new URLSearchParams(Object.entries({ id_herram: idHerram, activo: estado === "" ? "todos" : estado === "true" ? "" : estado, buscar: buscar.value.trim() })
+      .filter(([, v]) => v));
+    history.replaceState(null, "", `#/red/reportes${ps.toString() ? `?${ps}` : ""}`);
+
+    // Cifras: cuántos equipos (en el estado elegido) tienen cada herramienta
+    caja.querySelectorAll("[data-herram]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.herram === idHerram));
+      b.querySelector("[data-cuantos]").textContent = cantidad(delEstado.filter((d) => tieneHerramienta(d, b.dataset.herram)).length);
+      b.querySelector("[data-que]").textContent = ESTADOS_REPORTE[estado].cifra;
+    });
+    caja.querySelector("[data-titulo]").textContent = `Equipos con licencia ${h.descripcion} (${cantidad(conLicencia.length)})`;
+    caja.querySelector("[data-subtitulo]").textContent = `${ESTADOS_REPORTE[estado].titulo}. Generado el ${FORMATO_GENERADO.format(new Date())}`;
+    caja.querySelector("[data-total]").textContent = texto ? `${cantidad(filas.length)} de ${cantidad(conLicencia.length)}` : "";
+    exportar.disabled = !filas.length;
+    imprimir.disabled = false;
+
+    if (!filas.length) {
+      lista_.innerHTML = vacioHTML({
+        icono: "escudo",
+        titulo: texto && conLicencia.length ? "Ningún equipo coincide con la búsqueda"
+          : `Ningún equipo${estado === "true" ? " activo" : estado === "false" ? " dado de baja" : ""} tiene ${h.descripcion}`,
+        texto: texto && conLicencia.length ? "Pruebe con otro texto." : "Lo que tiene instalado cada equipo se marca en su ficha, en Herramientas de seguridad.",
+      });
+      return;
+    }
+    lista_.innerHTML = tablaHTML({ clicable: true, filas, columnas: COLUMNAS_LISTA.filter((c) => c.titulo !== "Documentos") });
+  }
+
+  caja.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-herram]");
+    if (b) { idHerram = b.dataset.herram; selHerram.value = idHerram; pintar(); return; }
+    const r = eventoFila(ev, filas);
+    if (r && !ev.target.closest("a")) location.hash = `#/red/dispositivos/${r.fila.id_disp}`;
+  });
+  selHerram.addEventListener("change", () => { idHerram = selHerram.value; pintar(); });
+  selActivo.addEventListener("change", () => { estado = selActivo.value; pintar(); });
+  buscar.addEventListener("input", debounce(pintar, 200));
+  exportar.addEventListener("click", () => {
+    if (!filas.length) return;
+    const h = licencias.find((x) => String(x.id_herram) === idHerram);
+    const columnas = COLUMNAS_CSV_REPORTE.map((t) => COLUMNAS_CSV.find(([x]) => x === t));
+    const nombre = normalizar(h.descripcion).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    descargarTexto(textoCsv([columnas.map(([t]) => t), ...filas.map((d) => columnas.map(([, f]) => f(d) ?? ""))]),
+      `equipos_con_${nombre || "licencia"}_${marcaArchivo()}.csv`);
+    toast(`Se descargó el reporte con ${filas.length} ${filas.length === 1 ? "equipo" : "equipos"}.`);
+  });
+  imprimir.addEventListener("click", () => window.print());
+
+  pintar();
 }
 
 /* =====================================================================
@@ -2054,6 +2214,22 @@ async function pestanaHistorial(panel, d) {
 /* =====================================================================
    Marcas y modelos
    ===================================================================== */
+/* Formas de ordenar Marcas y modelos y Edificios. La primera es la que pidió la
+   municipalidad y con la que abre la pantalla. */
+const compararTexto = (a, b) => String(a ?? "").localeCompare(String(b ?? ""), "es", { numeric: true, sensitivity: "base" });
+const ORDENES_MARCAS = {
+  marca: { texto: "Marca A–Z", orden: (x, y) => compararTexto(x.descripcion, y.descripcion) || compararTexto(x.tipo_dispositivo, y.tipo_dispositivo) },
+  marca_za: { texto: "Marca Z–A", orden: (x, y) => compararTexto(y.descripcion, x.descripcion) || compararTexto(x.tipo_dispositivo, y.tipo_dispositivo) },
+  tipo: { texto: "Tipo de equipo", orden: (x, y) => compararTexto(x.tipo_dispositivo, y.tipo_dispositivo) || compararTexto(x.descripcion, y.descripcion) },
+  codigo: { texto: "Código", orden: (x, y) => x.id_marca - y.id_marca },
+};
+const ORDENES_EDIFICIOS = {
+  codigo: { texto: "Código", orden: (a, b) => a.id_predio - b.id_predio },
+  az: { texto: "Nombre A–Z", orden: (a, b) => compararTexto(a.descripcion, b.descripcion) },
+  za: { texto: "Nombre Z–A", orden: (a, b) => compararTexto(b.descripcion, a.descripcion) },
+  equipos: { texto: "Más dispositivos", orden: (a, b) => (b.cantidad_dispositivos || 0) - (a.cantidad_dispositivos || 0) || a.id_predio - b.id_predio },
+};
+
 export async function vistaMarcas(cont, _params, ctx) {
   ctx.migas([{ texto: "Marcas y modelos" }]);
   const admin = ctx.esAdmin;
@@ -2068,6 +2244,8 @@ export async function vistaMarcas(cont, _params, ctx) {
         <form class="filtros" role="search" onsubmit="return false">
           <div class="campo"><label for="m-tipo">Tipo</label><select id="m-tipo"><option value="">Todos</option></select></div>
           <div class="campo campo--buscar"><label for="m-buscar">Buscar</label><div class="buscador">${icono("buscar")}<input id="m-buscar" type="search" placeholder="Marca" autocomplete="off"></div></div>
+          <div class="campo"><label for="m-orden">Ordenar por</label><select id="m-orden">
+            ${Object.entries(ORDENES_MARCAS).map(([v, o]) => `<option value="${v}">${o.texto}</option>`).join("")}</select></div>
         </form>
         <div data-marcas>${cargandoHTML()}</div>
       </section>
@@ -2076,6 +2254,9 @@ export async function vistaMarcas(cont, _params, ctx) {
 
   const selTipo = cont.querySelector("#m-tipo");
   const buscar = cont.querySelector("#m-buscar");
+  // Abre por marca, como se pidió; la dirección guarda otro orden
+  const selOrden = cont.querySelector("#m-orden");
+  selOrden.value = ORDENES_MARCAS[ctx.query?.get("orden")] ? ctx.query.get("orden") : "marca";
   const cajaMarcas = cont.querySelector("[data-marcas]");
   const cajaModelos = cont.querySelector("[data-modelos]");
   let marcas = [];
@@ -2094,9 +2275,11 @@ export async function vistaMarcas(cont, _params, ctx) {
   function pintarMarcas() {
     const tipo = Number(selTipo.value);
     const texto = normalizar(buscar.value.trim());
-    visibles = marcas.filter((m) => (!tipo || m.tipo_disp === tipo) && (!texto || normalizar(m.descripcion).includes(texto)));
+    visibles = marcas.filter((m) => (!tipo || m.tipo_disp === tipo) && (!texto || normalizar(m.descripcion).includes(texto)))
+      .sort(ORDENES_MARCAS[selOrden.value].orden);
     if (!visibles.some((m) => m.id_marca === elegida)) elegida = visibles[0]?.id_marca ?? null;
-    const qs = new URLSearchParams(Object.entries({ tipo_disp: selTipo.value, id_marca: elegida ?? "" }).filter(([, v]) => v)).toString();
+    const orden = selOrden.value === "marca" ? "" : selOrden.value;
+    const qs = new URLSearchParams(Object.entries({ tipo_disp: selTipo.value, id_marca: elegida ?? "", orden }).filter(([, v]) => v)).toString();
     history.replaceState(null, "", `#/red/marcas${qs ? `?${qs}` : ""}`);
 
     if (!visibles.length) {
@@ -2149,9 +2332,6 @@ export async function vistaMarcas(cont, _params, ctx) {
   async function cargar() {
     try {
       [marcas, modelos] = await Promise.all([api(`${RECURSO}/marcas/`), api(`${RECURSO}/modelos/`)]);
-      // Ordenadas por marca: todas las de la misma marca seguidas, cada una con su tipo
-      marcas.sort((x, y) => x.descripcion.localeCompare(y.descripcion, "es")
-        || x.tipo_dispositivo.localeCompare(y.tipo_dispositivo, "es"));
     } catch (e) {
       cajaMarcas.innerHTML = `<div class="panel__cuerpo">${errorHTML(e.message)}</div>`;
       cajaModelos.innerHTML = "";
@@ -2234,6 +2414,7 @@ export async function vistaMarcas(cont, _params, ctx) {
   });
   selTipo.addEventListener("change", pintarMarcas);
   buscar.addEventListener("input", pintarMarcas);
+  selOrden.addEventListener("change", pintarMarcas);
 
   await cargar();
 }
@@ -2252,6 +2433,8 @@ export async function vistaEdificios(cont, _params, ctx) {
     <section class="panel">
       <form class="filtros" role="search" onsubmit="return false">
         <div class="campo campo--buscar"><label for="e-buscar">Buscar</label><div class="buscador">${icono("buscar")}<input id="e-buscar" type="search" placeholder="Nombre u otras señas" autocomplete="off"></div></div>
+        <div class="campo"><label for="e-orden">Ordenar por</label><select id="e-orden">
+          ${Object.entries(ORDENES_EDIFICIOS).map(([v, o]) => `<option value="${v}">${o.texto}</option>`).join("")}</select></div>
         <span class="filtros__total" data-total aria-live="polite"></span>
       </form>
       <div data-lista>${cargandoHTML()}</div>
@@ -2260,12 +2443,16 @@ export async function vistaEdificios(cont, _params, ctx) {
   const lista = cont.querySelector("[data-lista]");
   const buscar = cont.querySelector("#e-buscar");
   const total = cont.querySelector("[data-total]");
+  // Abre por código, como se pidió; la dirección guarda otro orden
+  const selOrden = cont.querySelector("#e-orden");
+  selOrden.value = ORDENES_EDIFICIOS[ctx.query?.get("orden")] ? ctx.query.get("orden") : "codigo";
   let filas = [];
   let visibles = [];
 
   function pintar() {
     const q = normalizar(buscar.value.trim());
     visibles = q ? filas.filter((f) => normalizar(`${f.descripcion} ${f.otras_senas || ""} ${f.nombre_distrito || ""} ${f.nombre_canton || ""}`).includes(q)) : filas;
+    visibles = [...visibles].sort(ORDENES_EDIFICIOS[selOrden.value].orden);
     total.textContent = `${visibles.length} de ${filas.length}`;
     if (!visibles.length) {
       lista.innerHTML = vacioHTML({
@@ -2331,6 +2518,10 @@ export async function vistaEdificios(cont, _params, ctx) {
     if (ok) { toast(`Se eliminó ${r.fila.descripcion}.`); await cargar(); }
   });
   buscar.addEventListener("input", pintar);
+  selOrden.addEventListener("change", () => {
+    history.replaceState(null, "", selOrden.value === "codigo" ? "#/red/edificios" : `#/red/edificios?orden=${selOrden.value}`);
+    pintar();
+  });
 
   await cargar();
 }

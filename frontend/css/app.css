@@ -1822,6 +1822,17 @@ button.cifra { font: inherit; text-align: left; cursor: pointer; }
   .tarea-licencia b { min-width: 30px; font-size: 17px; }
 }
 
+/* ---------- Reportes de equipos: una cifra por herramienta de seguridad; la elegida, marcada */
+.cifras--reporte { grid-template-columns: repeat(var(--columnas, 4), minmax(0, 1fr)); }
+.cifras--reporte .cifra[aria-pressed="true"] { border-color: var(--verde-700); box-shadow: inset 0 0 0 1px var(--verde-700); background: var(--verde-50); }
+.cifras--reporte .cifra[aria-pressed="true"] > b { color: var(--verde-700); }
+@media (max-width: 1180px) {
+  .cifras--reporte { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .cifras--reporte { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* ---------- Imprimir (reportes): solo el contenido, sin menú ni botones */
 @media print {
   .lateral, .barra, .velo, .toasts, .no-imprimir, .mas-filas, #falla-arranque { display: none !important; }

@@ -33,7 +33,9 @@ export const CATALOGOS = {
     descripcion: "Tipo de bien o servicio que ofrece cada proveedor. Cada proveedor tiene una categoría.",
   },
 
-  // Módulo de equipos municipales (api = ruta propia; modulo = dónde se administra)
+  // Módulo de equipos municipales (api = ruta propia; modulo = dónde se administra;
+  // orden: "codigo" = su pantalla abre ordenada por código; las demás, por descripción.
+  // En la pantalla se puede cambiar el orden)
   "tipos-dispositivos": {
     titulo: "Tipos de equipo", singular: "tipo de equipo", llave: "tipo_disp", max: 100, icono: "equipo",
     descripcion: "Laptop, impresora, celular, switch… Cada tipo es de una categoría, que decide qué datos se piden al registrar sus equipos. Cada marca y cada equipo pertenecen a un tipo.",
@@ -60,7 +62,7 @@ export const CATALOGOS = {
     enUso: "Si algún dispositivo lo usa, no se podrá eliminar.",
   },
   "tipos-documentos": {
-    titulo: "Tipos de archivo", singular: "tipo de archivo", llave: "id_doc", max: 100, icono: "documento",
+    titulo: "Tipos de archivo", singular: "tipo de archivo", llave: "id_doc", max: 100, icono: "documento", orden: "codigo",
     descripcion: "Tabla tipo_archivos: clasificación de los archivos de cada equipo (manual, garantía, soporte, configuración, backup, nota…).",
     api: "dispositivos/tipos-documentos", modulo: "red", grupo: "Catálogos de equipos",
     enUso: "Si algún dispositivo tiene documentos de este tipo, no se podrá eliminar.",
@@ -78,19 +80,19 @@ export const CATALOGOS = {
     enUso: "Si algún equipo lo usa, no se podrá eliminar.",
   },
   "estados-equipos": {
-    titulo: "Estados de equipo", singular: "estado", llave: "id_estado", max: 50, icono: "check",
+    titulo: "Estados de equipo", singular: "estado", llave: "id_estado", max: 50, icono: "check", orden: "codigo",
     descripcion: "Tabla estado_equipos: N/D, ACTIVO e INACTIVO (dado de baja). Esos tres los usa el sistema y no se pueden cambiar.",
     api: "dispositivos/estados", modulo: "red", grupo: "Catálogos de equipos",
     enUso: "Si algún equipo lo usa, no se podrá eliminar.",
   },
   "roles-equipos": {
-    titulo: "Roles de servidor", singular: "rol", llave: "id_rol", max: 100, icono: "escudo",
+    titulo: "Roles de servidor", singular: "rol", llave: "id_rol", max: 100, icono: "escudo", orden: "codigo",
     descripcion: "Tabla tipo_roles: qué hace un servidor (de dominio, DHCP, DNS, NTP…). Un equipo puede tener varios.",
     api: "dispositivos/roles", modulo: "red", grupo: "Catálogos de equipos",
     enUso: "Si algún equipo tiene este rol, no se podrá eliminar.",
   },
   herramientas: {
-    titulo: "Herramientas de seguridad", singular: "herramienta", llave: "id_herram", max: 100, icono: "escudo",
+    titulo: "Herramientas de seguridad", singular: "herramienta", llave: "id_herram", max: 100, icono: "escudo", orden: "codigo",
     descripcion: "Tabla tipo_herramientas: lo instalado en cada equipo (Bitdefender, Microclaudia, Cisco Umbrella…). MICROCLAUDIA se compara con su listado y no se puede cambiar.",
     api: "dispositivos/herramientas", modulo: "red", grupo: "Catálogos de equipos",
     enUso: "Si algún equipo la tiene, no se podrá eliminar.",

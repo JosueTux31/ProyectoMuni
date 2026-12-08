@@ -13,7 +13,7 @@ import { vistaCatalogo, vistaGeografia } from "./recursos.js";
 import { vistaProveedor, vistaProveedores, vistaProveedorNuevo } from "./proveedores.js";
 import { feedAuditoria, vistaAuditoria } from "./auditoria.js";
 import {
-  vistaDispositivo, vistaDispositivoNuevo, vistaDispositivos, vistaEdificios, vistaInicioRed, vistaMarcas,
+  vistaDispositivo, vistaDispositivoNuevo, vistaDispositivos, vistaEdificios, vistaInicioRed, vistaMarcas, vistaReportesEquipos,
 } from "./dispositivos.js";
 import { vistaSwitches } from "./switch.js";
 import {
@@ -195,6 +195,7 @@ const RUTAS = [
   { patron: /^red\/dispositivos\/nuevo$/, vista: vistaDispositivoNuevo, soloAdmin: true },
   { patron: /^red\/dispositivos\/(\d+)(?:\/([\w-]+))?$/, vista: vistaDispositivo },
   { patron: /^red\/switches$/, vista: vistaSwitches },
+  { patron: /^red\/reportes$/, vista: vistaReportesEquipos },
   { patron: /^red\/marcas$/, vista: vistaMarcas },
   { patron: /^red\/edificios$/, vista: vistaEdificios },
   { patron: /^red\/catalogos\/([\w-]+)$/, vista: (cont, params, ctx) => vistaCatalogo(cont, params, ctx, "red") },
