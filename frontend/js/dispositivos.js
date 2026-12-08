@@ -19,7 +19,7 @@ import { abrirEvento, descargarTexto, fechaLog, marcaArchivo, num, rangoFechas, 
 import { conexionesHTML, enlazarDisenoSwitch, pestanaPuertos, tienePuertos } from "./switch.js";
 
 const RECURSO = "dispositivos";
-const MAX_MB_DOCUMENTO = 1024;   // igual que MUNI_MAX_MB_DOCUMENTO_RED en settings.py
+export const MAX_MB_DOCUMENTO = 1024;   // igual que MUNI_MAX_MB_DOCUMENTO_RED en settings.py
 const EXT_BLOQUEADAS = [".html", ".htm", ".xhtml", ".svg", ".js", ".mjs", ".php", ".phtml", ".asp", ".aspx", ".jsp", ".hta"];
 
 /* =====================================================================
@@ -64,7 +64,7 @@ export const marcaAparte = (d) => (d.modelo && !normalizar(d.modelo).startsWith(
 
 const extension = (nombre) => (String(nombre).match(/\.[^.]+$/)?.[0] || "").toLowerCase();
 
-function tamanoLegible(bytes) {
+export function tamanoLegible(bytes) {
   if (bytes === null || bytes === undefined) return "";
   if (bytes < 1024) return `${bytes} B`;
   const unidades = ["KB", "MB", "GB"];
@@ -149,7 +149,7 @@ const DIRECCIONES = {
   },
 };
 
-function validarArchivo(archivo) {
+export function validarArchivo(archivo) {
   if (EXT_BLOQUEADAS.includes(extension(archivo.name))) {
     return "Por seguridad no se aceptan páginas web ni scripts (.html, .svg, .js, .php…). Si necesita guardarlo, comprímalo en un .zip.";
   }

@@ -1,9 +1,9 @@
-# Gestión municipal: usuarios y proveedores + equipos municipales + análisis de logs + correo institucional + licencias y reportes
+# Gestión municipal: usuarios y proveedores + equipos municipales + análisis de logs + correo institucional + licencias y reportes + enlaces de internet
 
-Este proyecto es el sistema separado por módulos, ya con los cinco:
+Este proyecto es el sistema separado por módulos, ya con los seis:
 **usuarios y proveedores**, **equipos municipales** (con los switches y sus
-puertos), **análisis de logs**, **correo institucional** y **licencias y
-reportes**.
+puertos), **análisis de logs**, **correo institucional**, **licencias y
+reportes** y **enlaces de internet**.
 
 | Parte        | Contenido |
 |--------------|-----------|
@@ -16,8 +16,9 @@ reportes**.
 | `apps/dispositivos` | Equipos municipales: equipos con IP, MAC, líneas, IMEI y documentos; switches y puertos; edificios, marcas, modelos y catálogos de equipos |
 | `apps/logs`         | Análisis de logs: importación de Sophos Firewall, del listado de Microclaudia y de las concesiones del DHCP; filtro estilo Wireshark, tablero, comparación, intrusos en la red, equipos sin agente y cruce con el inventario |
 | `apps/correo`       | Correo institucional: la cuenta con que se envían los avisos, avisos al personal con adjuntos, y listas de correos de Google Workspace y Sophos Email comparadas con el personal |
+| `apps/internet`     | Enlaces de internet: el servicio de cada proveedor con su red, máscara, gateway, broadcast y edificio, y sus archivos de configuración de red, infografías de red y notas |
 | `frontend`          | La página web (se abre en `/app/`); licencias y reportes es solo pantallas, en `frontend/js/licencias.js` |
-| `sql`               | Scripts de la base de datos de los cinco módulos |
+| `sql`               | Scripts de la base de datos de los seis módulos |
 
 ## Módulos
 
@@ -28,6 +29,14 @@ reportes**.
 | 3. Análisis de logs | incluido | `modulo-logs`, unida a `modular` |
 | 4. Correo institucional | incluido | `modulo-correo`, unida a `modular` |
 | 5. Licencias y reportes | incluido | `modulo-licencias`, unida a `modular` |
+| 6. Enlaces de internet | incluido | `modulo-internet`, unida a `modular` |
+
+Los ajustes que se hicieron después a los módulos 1 y 2 están en `modular`,
+cada uno en su propio commit: «Módulo 1: menú sin Nuevo usuario ni Nuevo
+proveedor» y «Módulo 2: menú con Equipo y puertos, sin Nuevo equipo, y
+marcas ordenadas por marca». Para crear un usuario, un proveedor o un equipo
+está el botón «Nuevo…» de su lista. El instalador pone esos ajustes también
+cuando se instala el módulo 1, el 2 o los que siguen.
 
 Al entrar, la página muestra el menú de módulos. Los de análisis de logs,
 correo institucional y licencias y reportes son solo para administradores:
@@ -68,6 +77,18 @@ institucional → Comparar correos.
 No tiene tablas propias: usa las rutas `/api/logs/licencias/` y
 `/api/correo/licencias/`, que vienen con los módulos 3 y 4.
 
+Enlaces de internet registra cada servicio de internet de la
+municipalidad: la identificación interna (la pone el sistema), la
+identificación del servicio y la del suscriptor, el proveedor, la red con la
+barra y el prefijo (por ejemplo `200.10.20.8/29`), la máscara, el gateway, el
+broadcast, el edificio y la ubicación dentro de él. Al escribir la red, la
+página calcula la máscara y el broadcast y sugiere como gateway la primera
+dirección para equipos; todo se puede cambiar, y la API y la base revisan
+que coincida con la red. Cada enlace tiene sus archivos de configuración de
+red, infografías de red y notas, con vista previa como los documentos de los
+equipos. En la lista, al buscar una dirección IP se ve de qué enlace es. Lo
+consultan todos los usuarios; lo cambian los administradores.
+
 La migración desde el modelo de datos anterior (`00_cambio_de_modelo.sql` y
 `migrarDispositivos.sql`) se queda en la rama `main`: se usa una sola vez y
 la base del servidor ya la tiene.
@@ -75,11 +96,27 @@ la base del servidor ya la tiene.
 ## Base de datos
 
 Usa la misma base `gestion_redes` que el sistema completo y crea lo de
-los cinco módulos: 49 tablas, 250 procedimientos, 4 funciones y 213
-disparadores, lo mismo que el sistema completo. El módulo de licencias no
-agrega nada a la base. Por eso el sistema completo y este
-pueden usar la misma base al mismo tiempo, y lo que se hace en uno se ve en
-el otro, también la cuenta de correo y los avisos enviados.
+los seis módulos: 50 tablas, 261 procedimientos, 5 funciones y 226
+disparadores. El módulo de licencias no agrega nada a la base.
+
+El módulo de enlaces de internet agrega la tabla `internet_servicios` y
+guarda sus archivos en la misma tabla `archivos` de los equipos, que ahora
+tiene la columna `origen` (`EQUIPO` o `INTERNET`) como parte de su llave
+primaria. En una base que ya tiene equipos, `creacionDispositivo.sql` agrega
+esa columna y marca los archivos que había como `EQUIPO`, sin perder
+ninguno. Que el equipo o el enlace de cada archivo exista y que sus
+archivos se borren con él ya no lo hace la llave foránea con `equipos`, sino
+disparadores.
+
+El sistema completo puede seguir usando la misma base después de instalar
+el módulo 6: lo que guarda en `archivos` queda como `EQUIPO`, y los
+procedimientos `sp_archivos_*` de este sistema, con los mismos parámetros,
+solo traen los archivos de los equipos. Lo que no se debe hacer es volver a
+ejecutar los scripts de la base del sistema completo sobre esa base: sus
+`sp_archivos_*` no conocen la columna `origen` y en la ficha de un equipo
+podrían aparecer los archivos del enlace de internet que tenga el mismo
+número. Si pasa, basta con ejecutar otra vez `reinstalar_base.sh` de este
+sistema.
 
 ```bash
 cd sql
@@ -94,10 +131,11 @@ Orden de los scripts (lo sigue `reinstalar_base.sh`):
 2. `dispositivos/creacionDispositivo.sql`, `procedimientosDispositivos.sql` e `insercionDispositivos.sql`: equipos municipales
 3. `logs/creacionLogs.sql`, `procedimientosLogs.sql` e `insercionLogs.sql`: análisis de logs
 4. `correo/creacionCorreo.sql` y `procedimientosCorreo.sql`: correo institucional
+5. `internet/creacionInternet.sql`, `procedimientosInternet.sql` e `insercionInternet.sql`: enlaces de internet
 
 Datos de ejemplo, opcionales: `mariadb -u admin_db -p < sql/pruebas/poblarDatosEjemplo.sql`.
-Trae 17 departamentos, 17 funcionarios, 7 proveedores, 53 equipos y 38
-puertos de switches. Los quita `sql/pruebas/borrarDatosEjemplo.sql`.
+Trae 17 departamentos, 17 funcionarios, 7 proveedores, 53 equipos, 38
+puertos de switches y 5 enlaces de internet. Los quita `sql/pruebas/borrarDatosEjemplo.sql`.
 
 Datos de prueba del DHCP, opcionales: `sql/pruebas/cargaPruebaEquipos.sql`
 registra la mitad de los equipos de la lista del DHCP del 26/10/2026, para
@@ -125,9 +163,10 @@ pueda correr al mismo tiempo que el sistema completo, que usa el 8001.
 
 La conexión a la base está en `muni_backend/settings.py`, en `DATABASES`:
 el nombre de la base debe ser `gestion_redes`. Los documentos de los
-equipos y los adjuntos de los avisos se guardan en la carpeta de
-`MEDIA_ROOT`. Los tamaños máximos están en el mismo archivo:
-`MUNI_MAX_MB_DOCUMENTO_RED` para los documentos de los equipos,
+equipos, los archivos de los enlaces de internet y los adjuntos de los
+avisos se guardan en la carpeta de `MEDIA_ROOT`. Los tamaños máximos están
+en el mismo archivo: `MUNI_MAX_MB_DOCUMENTO_RED` para los documentos de los
+equipos y los archivos de los enlaces,
 `MUNI_MAX_MB_LOG` para cada archivo de logs que se importa,
 `MUNI_MAX_EXPORTAR_LOGS` para los eventos que se exportan a CSV de una vez
 y `MUNI_MAX_MB_CORREO` para el total de los adjuntos de un aviso.
@@ -171,3 +210,8 @@ Correo institucional (solo administradores):
 - `/api/correo/envios/` con `prueba/`, y `<id>/` con `enviar/`, `reintentar/`, `cancelar/` y `adjuntos/<n>/`
 - `/api/correo/listas/` y `listas/<id>/`
 - `/api/correo/licencias/`
+
+Enlaces de internet (consultar: todos; cambios e historial: administradores):
+
+- `/api/internet/enlaces/` con los filtros `id_proveedor`, `id_predio` y `buscar` (texto o una dirección IP)
+- `/api/internet/enlaces/<id>/` con `historial/`, y `archivos/` con `<n>/`, `<n>/archivo/` y `<n>/vista-previa/`

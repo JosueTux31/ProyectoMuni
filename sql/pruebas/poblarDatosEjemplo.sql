@@ -1,6 +1,6 @@
 -- =====================================================================
 --  poblarDatosEjemplo.sql - datos de ejemplo de los módulos de usuarios
---  y proveedores y de equipos municipales
+--  y proveedores, de equipos municipales y de enlaces de internet
 --  gestion_redes (MariaDB 10.3 o superior)
 -- ---------------------------------------------------------------------
 --  Llena las tablas que normalmente se llenan desde la página, con datos
@@ -15,6 +15,8 @@
 --    - 53 equipos de todos los tipos con IP, MAC, líneas, IMEI,
 --      herramientas de seguridad y roles de servidor
 --    - 38 puertos de switches conectados a sus equipos
+--    - 5 enlaces de internet del proveedor de internet en 5 edificios
+--      (con redes de documentación, que no existen en internet)
 --    - cambios, una baja y un funcionario que se retiró, para que el
 --      historial tenga movimientos
 --  Todo pasa por los procedimientos del sistema: se valida igual que en
@@ -676,6 +678,54 @@ DELIMITER ;
 
 /********************************************************************************/
 /*                                                                              */
+/*                             Enlaces de internet                              */
+/*                                                                              */
+/********************************************************************************/
+/* Los enlaces del proveedor de internet de ejemplo en cada edificio. Las redes son
+   de documentación (203.0.113.0/24, 198.51.100.0/24 y 192.0.2.0/24): no existen en
+   internet. Coinciden con las IP WAN del router y del firewall del palacio. */
+SET @muni_sin_auditoria = 0;
+DELIMITER $$
+BEGIN NOT ATOMIC
+  DECLARE v_antes INT DEFAULT 0;
+  DECLARE v_isp INT DEFAULT fn_ej_persona('3101900107');
+  IF EXISTS (SELECT 1 FROM information_schema.TABLES
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internet_servicios') AND v_isp IS NOT NULL THEN
+    SELECT COUNT(*) INTO v_antes FROM internet_servicios;
+    IF NOT EXISTS (SELECT 1 FROM internet_servicios WHERE id_proveedor = v_isp AND id_servicio = 'FO-500-0001') THEN
+      CALL sp_internet_servicios_insertar('FO-500-0001', v_isp, 'CLI-20431', '203.0.113.0/29', '255.255.255.248',
+           '203.0.113.1', '203.0.113.7', (SELECT MIN(id_predio) FROM edificios WHERE descripcion = 'PALACIO MUNICIPAL'),
+           'CUARTO DE SERVIDORES, RACK 1 · ENLACE PRINCIPAL DE 500 MBPS POR FIBRA', @ej_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM internet_servicios WHERE id_proveedor = v_isp AND id_servicio = 'FO-100-0002') THEN
+      CALL sp_internet_servicios_insertar('FO-100-0002', v_isp, 'CLI-20431', '203.0.113.8/29', '255.255.255.248',
+           '203.0.113.9', '203.0.113.15', (SELECT MIN(id_predio) FROM edificios WHERE descripcion = 'PALACIO MUNICIPAL'),
+           'CUARTO DE SERVIDORES, RACK 1 · ENLACE DE RESPALDO DE 100 MBPS AL FIREWALL', @ej_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM internet_servicios WHERE id_proveedor = v_isp AND id_servicio = 'HFC-0003') THEN
+      CALL sp_internet_servicios_insertar('HFC-0003', v_isp, 'CLI-20587', '198.51.100.16/30', '255.255.255.252',
+           '198.51.100.17', '198.51.100.19', (SELECT MIN(id_predio) FROM edificios WHERE descripcion = 'MERCADO MUNICIPAL'),
+           'OFICINA DE ADMINISTRACIÓN DEL MERCADO', @ej_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM internet_servicios WHERE id_proveedor = v_isp AND id_servicio = 'HFC-0004') THEN
+      CALL sp_internet_servicios_insertar('HFC-0004', v_isp, 'CLI-20588', '198.51.100.20/30', '255.255.255.252',
+           '198.51.100.21', '198.51.100.23', (SELECT MIN(id_predio) FROM edificios WHERE descripcion = 'BIBLIOTECA MUNICIPAL'),
+           'SALA DE CÓMPUTO', @ej_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM internet_servicios WHERE id_proveedor = v_isp AND id_servicio = 'ADSL-0005') THEN
+      CALL sp_internet_servicios_insertar('ADSL-0005', v_isp, 'CLI-20612', '192.0.2.25/32', '255.255.255.255',
+           '192.0.2.1', NULL, (SELECT MIN(id_predio) FROM edificios WHERE descripcion = 'CENTRO DE CUIDO TACARES'),
+           'OFICINA DE LA COORDINACIÓN · IP FIJA ÚNICA', @ej_id);
+    END IF;
+    SELECT '***********************************************************************************************' AS ''
+     UNION ALL SELECT CONCAT('¡Enlaces de internet nuevos: ', (SELECT COUNT(*) FROM internet_servicios) - v_antes, '!')
+     UNION ALL SELECT '***********************************************************************************************';
+  END IF;
+END $$
+DELIMITER ;
+
+/********************************************************************************/
+/*                                                                              */
 /*                     Borrar los procedimientos auxiliares                     */
 /*                                                                              */
 /********************************************************************************/
@@ -700,4 +750,5 @@ SELECT CONCAT_WS(' | ',
   CONCAT((SELECT COUNT(*) FROM dir_ips), ' IP'),
   CONCAT((SELECT COUNT(*) FROM dir_macs), ' MAC'),
   CONCAT((SELECT COUNT(*) FROM puertos_switch), ' puertos'),
+  CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'internet_servicios'), ' tabla de enlaces'),
   CONCAT((SELECT COUNT(*) FROM aud_auditorias), ' registros de historial')) AS 'Así quedó la base';

@@ -63,9 +63,9 @@ export const CATALOGOS = {
   },
   "tipos-documentos": {
     titulo: "Tipos de archivo", singular: "tipo de archivo", llave: "id_doc", max: 100, icono: "documento", orden: "codigo",
-    descripcion: "Tabla tipo_archivos: clasificación de los archivos de cada equipo (manual, garantía, soporte, configuración, backup, nota…).",
+    descripcion: "Tabla tipo_archivos: clasificación de los archivos de cada equipo y de cada enlace de internet (manual, garantía, soporte, configuración, backup, infografía de red, nota…).",
     api: "dispositivos/tipos-documentos", modulo: "red", grupo: "Catálogos de equipos",
-    enUso: "Si algún dispositivo tiene documentos de este tipo, no se podrá eliminar.",
+    enUso: "Si algún equipo o enlace de internet tiene archivos de este tipo, no se podrá eliminar.",
   },
   procesadores: {
     titulo: "Procesadores", singular: "procesador", llave: "id_proc", max: 150, icono: "equipo",

@@ -16,9 +16,10 @@
 --      Si no encuentran el registro: SIGNAL SQLSTATE '45000' con mensaje.
 --      Las columnas que devuelven conservan los nombres que usa la
 --      página (id_disp, tipo_disp, placa...).
---    - 114 disparadores: mayúsculas, formato y validación de
+--    - 117 disparadores: mayúsculas, formato y validación de
 --      coordenadas, IP, MAC, líneas e IMEI, proveedor y persona
---      asignada válidos, y auditoría de las tablas.
+--      asignada válidos, que el equipo de cada archivo exista (y que
+--      sus archivos se borren con él), y auditoría de las tablas.
 --
 --  Orden de instalación (lo sigue reinstalar_base.sh):
 --     1-3. instalacion/01_estructura, 02_procedimientos, 03_datos
@@ -1782,7 +1783,7 @@ BEGIN
            (SELECT GROUP_CONCAT(im.dir_imei ORDER BY im.num_linea SEPARATOR ', ')
               FROM dir_imeis im WHERE im.id = d.id) AS imeis,
            (SELECT COUNT(*) FROM archivos dd
-             WHERE dd.id = d.id) AS cantidad_documentos,
+             WHERE dd.origen = 'EQUIPO' AND dd.id = d.id) AS cantidad_documentos,
            d.creado_en, d.actualizado_en
       FROM equipos d
       JOIN tipo_equipos           t   ON t.tipo_equipo = d.tipo_equipo
@@ -1869,7 +1870,7 @@ BEGIN
            (SELECT GROUP_CONCAT(im.dir_imei ORDER BY im.num_linea SEPARATOR ', ')
               FROM dir_imeis im WHERE im.id = d.id) AS imeis,
            (SELECT COUNT(*) FROM archivos dd
-             WHERE dd.id = d.id) AS cantidad_documentos,
+             WHERE dd.origen = 'EQUIPO' AND dd.id = d.id) AS cantidad_documentos,
            d.creado_en, d.actualizado_en
       FROM equipos d
       JOIN tipo_equipos           t   ON t.tipo_equipo = d.tipo_equipo
@@ -1934,6 +1935,7 @@ BEGIN
       LEFT JOIN personas act ON act.id = a.id_usuario
       LEFT JOIN personas per ON per.id = a.id_persona
      WHERE (a.tabla = 'equipos' AND a.llave = v_llave)
+        -- (los archivos de los enlaces de internet tienen la llave INTERNET/id/línea)
         OR (a.tabla IN ('dir_ips', 'dir_macs', 'num_moviles', 'dir_imeis', 'roles', 'herramientas',
                         'archivos', 'puertos_switch')
             AND a.llave LIKE CONCAT(v_llave, '/%'))
@@ -2351,8 +2353,9 @@ BEGIN
 END$$
 
 -- -------------------- archivos ---------------------------------
--- Archivos de cada equipo. Salen con los nombres que usa la página
--- (id_disp, id_doc, tipo_documento, path_docs).
+-- Archivos de cada equipo (origen EQUIPO; los de los enlaces de internet
+-- tienen sus procedimientos sp_internet_archivos_*). Salen con los nombres
+-- que usa la página (id_disp, id_doc, tipo_documento, path_docs).
 CREATE OR REPLACE PROCEDURE sp_archivos_insertar(
     IN  p_id        INT,
     IN  p_tipo_arch INT,
@@ -2374,10 +2377,10 @@ BEGIN
 
     SELECT COALESCE(MAX(num_linea), 0) + 1 INTO p_num_linea
       FROM archivos
-     WHERE id = p_id;
+     WHERE origen = 'EQUIPO' AND id = p_id;
 
-    INSERT INTO archivos (id, num_linea, tipo_arch, path_arch)
-    VALUES (p_id, p_num_linea, p_tipo_arch, p_path_arch);
+    INSERT INTO archivos (origen, id, num_linea, tipo_arch, path_arch)
+    VALUES ('EQUIPO', p_id, p_num_linea, p_tipo_arch, p_path_arch);
 
     COMMIT;
 END$$
@@ -2390,13 +2393,14 @@ CREATE OR REPLACE PROCEDURE sp_archivos_actualizar(
 )
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM archivos
-                    WHERE id = p_id AND num_linea = p_num_linea) THEN
+                    WHERE origen = 'EQUIPO' AND id = p_id AND num_linea = p_num_linea) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El documento no existe.';
     END IF;
     UPDATE archivos
        SET tipo_arch = p_tipo_arch,
            path_arch = p_path_arch
-     WHERE id = p_id
+     WHERE origen = 'EQUIPO'
+       AND id = p_id
        AND num_linea = p_num_linea;
 END$$
 
@@ -2406,7 +2410,8 @@ CREATE OR REPLACE PROCEDURE sp_archivos_eliminar(
 )
 BEGIN
     DELETE FROM archivos
-     WHERE id = p_id
+     WHERE origen = 'EQUIPO'
+       AND id = p_id
        AND num_linea = p_num_linea;
     IF ROW_COUNT() = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El documento no existe.';
@@ -2422,7 +2427,8 @@ BEGIN
            dd.path_arch AS path_docs, dd.creado_en
       FROM archivos dd
       JOIN tipo_archivos c ON c.tipo_arch = dd.tipo_arch
-     WHERE dd.id = p_id
+     WHERE dd.origen = 'EQUIPO'
+       AND dd.id = p_id
        AND dd.num_linea = p_num_linea;
 END$$
 
@@ -2436,7 +2442,8 @@ BEGIN
            dd.path_arch AS path_docs, dd.creado_en
       FROM archivos dd
       JOIN tipo_archivos c ON c.tipo_arch = dd.tipo_arch
-     WHERE dd.id = p_id
+     WHERE dd.origen = 'EQUIPO'
+       AND dd.id = p_id
        AND (p_tipo_arch IS NULL OR dd.tipo_arch = p_tipo_arch)
      ORDER BY dd.num_linea;
 END$$
@@ -2933,7 +2940,7 @@ BEGIN
 END$$
 
 -- =====================================================================
--- 6. DISPARADORES: FORMATO Y VALIDACIÓN (proveedor, coordenadas, IP, MAC, líneas e IMEI)
+-- 6. DISPARADORES: FORMATO Y VALIDACIÓN (proveedor, coordenadas, IP, MAC, líneas, IMEI y archivos)
 -- =====================================================================
 
 DROP TRIGGER IF EXISTS trg_formato_edificios_ins$$
@@ -3094,6 +3101,33 @@ BEGIN
     IF NEW.dir_imei IS NULL OR NEW.dir_imei NOT REGEXP '^[0-9]{15}$' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El IMEI debe tener 15 dígitos.';
     END IF;
+END$$
+
+-- Archivos de equipos: la tabla archivos no tiene llave foránea a equipos
+-- (también guarda los de los enlaces de internet), así que estos disparadores
+-- hacen lo que hacía la llave: el equipo debe existir y, si se borra, se
+-- borran sus archivos, igual que antes sin dejarlos en la auditoría.
+DROP TRIGGER IF EXISTS trg_valida_archivos_equipo_ins$$
+CREATE TRIGGER trg_valida_archivos_equipo_ins BEFORE INSERT ON archivos FOR EACH ROW
+BEGIN
+    IF NEW.origen = 'EQUIPO' AND NOT EXISTS (SELECT 1 FROM equipos WHERE id = NEW.id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El dispositivo no existe.';
+    END IF;
+END$$
+DROP TRIGGER IF EXISTS trg_valida_archivos_equipo_upd$$
+CREATE TRIGGER trg_valida_archivos_equipo_upd BEFORE UPDATE ON archivos FOR EACH ROW
+BEGIN
+    IF NEW.origen = 'EQUIPO' AND NOT EXISTS (SELECT 1 FROM equipos WHERE id = NEW.id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El dispositivo no existe.';
+    END IF;
+END$$
+DROP TRIGGER IF EXISTS trg_borrar_archivos_equipos_del$$
+CREATE TRIGGER trg_borrar_archivos_equipos_del AFTER DELETE ON equipos FOR EACH ROW
+BEGIN
+    DECLARE v_sin_auditoria INT DEFAULT @muni_sin_auditoria;
+    SET @muni_sin_auditoria = 1;
+    DELETE FROM archivos WHERE origen = 'EQUIPO' AND id = OLD.id;
+    SET @muni_sin_auditoria = v_sin_auditoria;
 END$$
 
 -- =====================================================================
@@ -3767,14 +3801,16 @@ BEGIN
     END IF;
 END$$
 -- --------------------------------------------------------- archivos
+-- Llave: equipo/línea en los de equipos (así salen en el historial del
+-- equipo) y ORIGEN/id/línea en los demás (INTERNET/3/1).
 DROP TRIGGER IF EXISTS trg_aud_archivos_ins$$
 CREATE TRIGGER trg_aud_archivos_ins AFTER INSERT ON archivos FOR EACH ROW
 BEGIN
     IF COALESCE(@muni_sin_auditoria, 0) = 0 THEN
         INSERT INTO aud_auditorias (id_usuario, nombre_usuario, ip, accion, tabla, llave, id_persona, descripcion, datos_despues)
         VALUES (@muni_usuario_id, @muni_usuario_nombre, @muni_ip, 'INSERTAR', 'archivos',
-                CONCAT(NEW.id, '/', NEW.num_linea), NULL, LEFT(NEW.path_arch, 255),
-                JSON_OBJECT('id', NEW.id, 'num_linea', NEW.num_linea, 'tipo_arch', NEW.tipo_arch, 'path_arch', NEW.path_arch));
+                IF(NEW.origen = 'EQUIPO', CONCAT(NEW.id, '/', NEW.num_linea), CONCAT(NEW.origen, '/', NEW.id, '/', NEW.num_linea)), NULL, LEFT(NEW.path_arch, 255),
+                JSON_OBJECT('origen', NEW.origen, 'id', NEW.id, 'num_linea', NEW.num_linea, 'tipo_arch', NEW.tipo_arch, 'path_arch', NEW.path_arch));
     END IF;
 END$$
 DROP TRIGGER IF EXISTS trg_aud_archivos_upd$$
@@ -3783,12 +3819,12 @@ BEGIN
     DECLARE v_antes LONGTEXT;
     DECLARE v_despues LONGTEXT;
     IF COALESCE(@muni_sin_auditoria, 0) = 0 THEN
-        SET v_antes = JSON_OBJECT('id', OLD.id, 'num_linea', OLD.num_linea, 'tipo_arch', OLD.tipo_arch, 'path_arch', OLD.path_arch);
-        SET v_despues = JSON_OBJECT('id', NEW.id, 'num_linea', NEW.num_linea, 'tipo_arch', NEW.tipo_arch, 'path_arch', NEW.path_arch);
+        SET v_antes = JSON_OBJECT('origen', OLD.origen, 'id', OLD.id, 'num_linea', OLD.num_linea, 'tipo_arch', OLD.tipo_arch, 'path_arch', OLD.path_arch);
+        SET v_despues = JSON_OBJECT('origen', NEW.origen, 'id', NEW.id, 'num_linea', NEW.num_linea, 'tipo_arch', NEW.tipo_arch, 'path_arch', NEW.path_arch);
         IF NOT (v_antes <=> v_despues) THEN
             INSERT INTO aud_auditorias (id_usuario, nombre_usuario, ip, accion, tabla, llave, id_persona, descripcion, datos_antes, datos_despues)
             VALUES (@muni_usuario_id, @muni_usuario_nombre, @muni_ip, 'ACTUALIZAR', 'archivos',
-                    CONCAT(NEW.id, '/', NEW.num_linea), NULL, LEFT(NEW.path_arch, 255),
+                    IF(NEW.origen = 'EQUIPO', CONCAT(NEW.id, '/', NEW.num_linea), CONCAT(NEW.origen, '/', NEW.id, '/', NEW.num_linea)), NULL, LEFT(NEW.path_arch, 255),
                     v_antes, v_despues);
         END IF;
     END IF;
@@ -3799,8 +3835,8 @@ BEGIN
     IF COALESCE(@muni_sin_auditoria, 0) = 0 THEN
         INSERT INTO aud_auditorias (id_usuario, nombre_usuario, ip, accion, tabla, llave, id_persona, descripcion, datos_antes)
         VALUES (@muni_usuario_id, @muni_usuario_nombre, @muni_ip, 'ELIMINAR', 'archivos',
-                CONCAT(OLD.id, '/', OLD.num_linea), NULL, LEFT(OLD.path_arch, 255),
-                JSON_OBJECT('id', OLD.id, 'num_linea', OLD.num_linea, 'tipo_arch', OLD.tipo_arch, 'path_arch', OLD.path_arch));
+                IF(OLD.origen = 'EQUIPO', CONCAT(OLD.id, '/', OLD.num_linea), CONCAT(OLD.origen, '/', OLD.id, '/', OLD.num_linea)), NULL, LEFT(OLD.path_arch, 255),
+                JSON_OBJECT('origen', OLD.origen, 'id', OLD.id, 'num_linea', OLD.num_linea, 'tipo_arch', OLD.tipo_arch, 'path_arch', OLD.path_arch));
     END IF;
 END$$
 -- --------------------------------------------------------- puertos_switch

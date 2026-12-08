@@ -32,7 +32,7 @@ const TABLAS = {
   dir_imeis: { art: "el", nom: "IMEI", grupo: "Equipos municipales", filtro: "IMEI" },
   roles: { art: "el", nom: "rol del equipo", grupo: "Equipos municipales", filtro: "Roles de los equipos" },
   herramientas: { art: "la", nom: "herramienta del equipo", grupo: "Equipos municipales", filtro: "Herramientas de los equipos" },
-  archivos: { art: "el", nom: "documento", grupo: "Equipos municipales", filtro: "Archivos de los equipos" },
+  archivos: { art: "el", nom: "documento", grupo: "Equipos municipales", filtro: "Archivos de los equipos y los enlaces" },
   puertos_switch: { art: "el", nom: "puerto de switch", grupo: "Equipos municipales", filtro: "Puertos de switches" },
   edificios: { art: "el", nom: "edificio", grupo: "Equipos municipales", filtro: "Edificios" },
   marcas: { art: "la", nom: "marca", grupo: "Equipos municipales", filtro: "Marcas" },
@@ -50,6 +50,7 @@ const TABLAS = {
   cor_configuracion: { art: "la", nom: "cuenta de correo institucional", grupo: "Correo institucional", filtro: "Cuenta de correo" },
   cor_envios: { art: "el", nom: "aviso", grupo: "Correo institucional", filtro: "Avisos al personal" },
   cor_listas: { art: "la", nom: "lista de correos", grupo: "Correo institucional", filtro: "Listas de correos" },
+  internet_servicios: { art: "el", nom: "enlace de internet", grupo: "Enlaces de internet", filtro: "Enlaces de internet" },
 };
 
 const ACCIONES = {
@@ -95,6 +96,8 @@ const ETIQUETAS = {
   correo_remitente: "Correo del remitente", nombre_remitente: "Nombre del remitente", responder_a: "Respuestas a",
   firma: "Firma", limite_diario: "Límite diario", asunto: "Asunto", destinatarios: "Para", estado: "Estado",
   total: "Destinatarios", enviados: "Enviados", errores: "Errores", dominio: "Dominio", origen: "Origen de la lista",
+  id_servicio: "Identificación del servicio", id_suscriptor: "Identificación del suscriptor", direccion_red: "Dirección de red",
+  mascara_red: "Máscara", gateway_red: "Gateway", broadcast_red: "Broadcast",
 };
 
 // Campo → catálogo para mostrar la descripción en lugar del código
@@ -109,7 +112,7 @@ const CAMPO_CATALOGO = {
 };
 const BOOLEANOS = new Set(["activo", "es_whatsapp", "es_proveedor", "a_color", "tiene_microclaudia", "sfp_combo"]);
 const ESTADOS_PUERTO = { EN_USO: "En uso", LIBRE: "Libre", DESHABILITADO: "Deshabilitado", DANADO: "Dañado" };
-const OCULTOS = new Set(["id", "id_usuario", "num_linea", "id_disp"]);
+const OCULTOS = new Set(["id", "id_usuario", "num_linea", "id_disp", "id_enlace"]);
 
 /** AABBCCDDEEFF (o AA:BB:...) -> AA-BB-CC-DD-EE-FF */
 const macConGuiones = (m) => {
@@ -245,10 +248,27 @@ function frase(e) {
     return `modificó el equipo ${disp}`;
   }
 
+  if (e.tabla === "internet_servicios") {
+    const enlace = e.accion === "ELIMINAR" ? desc
+      : `<a href="#/internet/enlaces/${esc(e.llave)}">${esc(e.descripcion || `N.º ${e.llave}`)}</a>`;
+    if (e.accion === "INSERTAR") return `registró el enlace de internet ${enlace}`;
+    if (e.accion === "ELIMINAR") return `eliminó el enlace de internet ${enlace}`;
+    const cambios = camposCambiados(e);
+    if (cambios.length && cambios.every((c) => ["direccion_red", "mascara_red", "gateway_red", "broadcast_red"].includes(c))) {
+      return `cambió la red del enlace de internet ${enlace}`;
+    }
+    return `modificó el enlace de internet ${enlace}`;
+  }
+
   if (e.tabla === "archivos") {
-    const idDisp = String(e.llave || "").split("/")[0];
+    // Los de los enlaces de internet llevan la llave INTERNET/<id>/<línea>
+    const partes = String(e.llave || "").split("/");
+    const deEnlace = partes[0] === "INTERNET";
+    const idDisp = deEnlace ? partes[1] : partes[0];
     const doc = `<strong>${esc(nombreDocumento(e.descripcion))}</strong>`;
-    const del = idDisp ? ` del <a href="#/red/dispositivos/${esc(idDisp)}/documentos">dispositivo N.º ${esc(idDisp)}</a>` : "";
+    const del = !idDisp ? "" : deEnlace
+      ? ` del <a href="#/internet/enlaces/${esc(idDisp)}/archivos">enlace de internet N.º ${esc(idDisp)}</a>`
+      : ` del <a href="#/red/dispositivos/${esc(idDisp)}/documentos">dispositivo N.º ${esc(idDisp)}</a>`;
     if (e.accion === "INSERTAR") return `subió el documento ${doc}${del}`;
     if (e.accion === "ELIMINAR") return `eliminó el documento ${doc}${del}`;
     return camposCambiados(e).includes("path_docs")

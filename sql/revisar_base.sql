@@ -2,12 +2,12 @@
 --  revisar_base.sql - ¿La base gestion_redes está como debe?
 -- ---------------------------------------------------------------------
 --  Módulos de usuarios y proveedores, de equipos municipales, de
---  análisis de logs y de correo institucional. Compara la base con lo
---  que crean los scripts de las carpetas instalacion, dispositivos, logs
---  y correo:
---    - 49 tablas con sus 344 columnas
---    - 250 procedimientos (parámetros y contenido) y 4 funciones
---    - 213 disparadores
+--  análisis de logs, de correo institucional y de enlaces de internet.
+--  Compara la base con lo que crean los scripts de las carpetas
+--  instalacion, dispositivos, logs, correo e internet:
+--    - 50 tablas con sus 357 columnas
+--    - 261 procedimientos (parámetros y contenido) y 5 funciones
+--    - 226 disparadores
 --    - los datos iniciales de los catálogos y el usuario administrador
 --  No cambia nada en la base: solo lee.
 --
@@ -261,6 +261,7 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('COLUMNA', 'dir_imeis', 'num_linea', NULL, 'creacionDispositivo.sql', NULL),
     ('COLUMNA', 'dir_imeis', 'dir_imei', 'varchar:15', 'creacionDispositivo.sql', NULL),
     ('TABLA', 'archivos', NULL, NULL, 'creacionDispositivo.sql', NULL),
+    ('COLUMNA', 'archivos', 'origen', 'varchar:10', 'creacionDispositivo.sql', NULL),
     ('COLUMNA', 'archivos', 'id', NULL, 'creacionDispositivo.sql', NULL),
     ('COLUMNA', 'archivos', 'num_linea', NULL, 'creacionDispositivo.sql', NULL),
     ('COLUMNA', 'archivos', 'tipo_arch', NULL, 'creacionDispositivo.sql', NULL),
@@ -431,6 +432,19 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('COLUMNA', 'cor_listas_correos', 'ultimo_acceso', NULL, 'creacionCorreo.sql', NULL),
     ('COLUMNA', 'cor_listas_correos', 'nunca_entro', NULL, 'creacionCorreo.sql', NULL),
     ('COLUMNA', 'cor_listas_correos', 'uso_gb', NULL, 'creacionCorreo.sql', NULL),
+    ('TABLA', 'internet_servicios', NULL, NULL, 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'id', NULL, 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'id_servicio', 'varchar:50', 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'id_proveedor', NULL, 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'id_suscriptor', 'varchar:50', 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'direccion_red', 'varchar:18', 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'mascara_red', 'varchar:15', 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'gateway_red', 'varchar:15', 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'broadcast_red', 'varchar:15', 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'id_predio', NULL, 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'ubicacion', 'varchar:255', 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'creado_en', NULL, 'creacionInternet.sql', NULL),
+    ('COLUMNA', 'internet_servicios', 'actualizado_en', NULL, 'creacionInternet.sql', NULL),
     ('FUNCION', 'fn_formato_telefono', NULL, 'p_telefono', '02_procedimientos.sql', 'e81ff0d30771165129f5094de7b8edfc'),
     ('PROCEDIMIENTO', 'sp_geo_paises_insertar', NULL, 'IN p_cod_pais, IN p_nombre_pais', '02_procedimientos.sql', '3cd3eb175418d8cc224320eed5748a67'),
     ('PROCEDIMIENTO', 'sp_geo_paises_actualizar', NULL, 'IN p_cod_pais, IN p_nombre_pais', '02_procedimientos.sql', '01a79361c1a7c12aaeba9546af483cdd'),
@@ -598,8 +612,8 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('PROCEDIMIENTO', 'sp_equipos_eliminar', NULL, 'IN p_id', 'procedimientosDispositivos.sql', 'dd3df31b89bbb6d99da85b148815e35f'),
     ('PROCEDIMIENTO', 'sp_equipos_activar', NULL, 'IN p_id', 'procedimientosDispositivos.sql', 'd3c422cf0567647a5163d267a63f5e67'),
     ('PROCEDIMIENTO', 'sp_equipos_eliminar_fisico', NULL, 'IN p_id', 'procedimientosDispositivos.sql', '156f63339cfcc9428815edb269b88c08'),
-    ('PROCEDIMIENTO', 'sp_equipos_obtener', NULL, 'IN p_id', 'procedimientosDispositivos.sql', 'fa4c5e3bcdd4e794c4ad53f68174cd56'),
-    ('PROCEDIMIENTO', 'sp_equipos_listar', NULL, 'IN p_activo, IN p_id_categoria, IN p_tipo_equipo, IN p_id_marca, IN p_id_predio, IN p_cod_departamento, IN p_id_usuario, IN p_id_proveedor, IN p_buscar', 'procedimientosDispositivos.sql', 'f58a0526390f9585db9293f2bd0e0dd6'),
+    ('PROCEDIMIENTO', 'sp_equipos_obtener', NULL, 'IN p_id', 'procedimientosDispositivos.sql', 'ed6d13e9bc1ca48c08665f20c594d87f'),
+    ('PROCEDIMIENTO', 'sp_equipos_listar', NULL, 'IN p_activo, IN p_id_categoria, IN p_tipo_equipo, IN p_id_marca, IN p_id_predio, IN p_cod_departamento, IN p_id_usuario, IN p_id_proveedor, IN p_buscar', 'procedimientosDispositivos.sql', '39d11ddb539959088a5cba1b75cd1a51'),
     ('PROCEDIMIENTO', 'sp_equipos_historial', NULL, 'IN p_id, IN p_limite, IN p_desplazamiento', 'procedimientosDispositivos.sql', '99de08b2c364343747ba8c3c6e282735'),
     ('PROCEDIMIENTO', 'sp_dir_ips_insertar', NULL, 'IN p_id, IN p_dir_ip, IN p_interfaz, OUT p_num_linea', 'procedimientosDispositivos.sql', '213e5fe1878384988de327cec2ae5415'),
     ('PROCEDIMIENTO', 'sp_dir_ips_actualizar', NULL, 'IN p_id, IN p_num_linea, IN p_dir_ip, IN p_interfaz', 'procedimientosDispositivos.sql', '249706a50b260de6900abf4b747b1b89'),
@@ -621,11 +635,11 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('PROCEDIMIENTO', 'sp_dir_imeis_eliminar', NULL, 'IN p_id, IN p_num_linea', 'procedimientosDispositivos.sql', 'f0a840df9ee09e1e0f2f6849ab366684'),
     ('PROCEDIMIENTO', 'sp_dir_imeis_obtener', NULL, 'IN p_id, IN p_num_linea', 'procedimientosDispositivos.sql', '6af7a83671f7f8e8e4fdd112b85fd9ad'),
     ('PROCEDIMIENTO', 'sp_dir_imeis_listar', NULL, 'IN p_id', 'procedimientosDispositivos.sql', 'ead54922a4526cdd110a1ed1489fe135'),
-    ('PROCEDIMIENTO', 'sp_archivos_insertar', NULL, 'IN p_id, IN p_tipo_arch, IN p_path_arch, OUT p_num_linea', 'procedimientosDispositivos.sql', 'c9da6e06164bf97ff20dbf62fd287ecc'),
-    ('PROCEDIMIENTO', 'sp_archivos_actualizar', NULL, 'IN p_id, IN p_num_linea, IN p_tipo_arch, IN p_path_arch', 'procedimientosDispositivos.sql', '10d47c752209fd6e8eecbda54c709eef'),
-    ('PROCEDIMIENTO', 'sp_archivos_eliminar', NULL, 'IN p_id, IN p_num_linea', 'procedimientosDispositivos.sql', 'a2b2f4199a7c4f59fa556eb4c01e0ef1'),
-    ('PROCEDIMIENTO', 'sp_archivos_obtener', NULL, 'IN p_id, IN p_num_linea', 'procedimientosDispositivos.sql', 'c9d541edf2ac42e173333d8ec6c56aaf'),
-    ('PROCEDIMIENTO', 'sp_archivos_listar', NULL, 'IN p_id, IN p_tipo_arch', 'procedimientosDispositivos.sql', '51ecbb94d8471df94940b67442c11225'),
+    ('PROCEDIMIENTO', 'sp_archivos_insertar', NULL, 'IN p_id, IN p_tipo_arch, IN p_path_arch, OUT p_num_linea', 'procedimientosDispositivos.sql', 'dd2aa8f53752021feb420856e905ca21'),
+    ('PROCEDIMIENTO', 'sp_archivos_actualizar', NULL, 'IN p_id, IN p_num_linea, IN p_tipo_arch, IN p_path_arch', 'procedimientosDispositivos.sql', 'ada04087c7f43832b9d54747fcdf3e70'),
+    ('PROCEDIMIENTO', 'sp_archivos_eliminar', NULL, 'IN p_id, IN p_num_linea', 'procedimientosDispositivos.sql', '5c8f92ff5408cb5072f718011c59688f'),
+    ('PROCEDIMIENTO', 'sp_archivos_obtener', NULL, 'IN p_id, IN p_num_linea', 'procedimientosDispositivos.sql', '88f55fd18880187209e7b90c98a38abd'),
+    ('PROCEDIMIENTO', 'sp_archivos_listar', NULL, 'IN p_id, IN p_tipo_arch', 'procedimientosDispositivos.sql', '389f0550e4d7e68071407512d54a891d'),
     ('PROCEDIMIENTO', 'sp_puertos_switch_listar', NULL, 'IN p_id_switch', 'procedimientosDispositivos.sql', 'e058db30e393ea4711196937c36cf3d4'),
     ('PROCEDIMIENTO', 'sp_puertos_switch_equipos', NULL, 'IN p_activo', 'procedimientosDispositivos.sql', 'e320c6f260e2edb7413e9d6dfb724e62'),
     ('PROCEDIMIENTO', 'sp_puertos_switch_de_equipo', NULL, 'IN p_id_equipo', 'procedimientosDispositivos.sql', '7356786ac2c8d6d25c3e3793ec4fecb6'),
@@ -685,6 +699,18 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('PROCEDIMIENTO', 'sp_cor_listas_correos_listar', NULL, 'IN p_id_lista', 'procedimientosCorreo.sql', '0958967c3dd433de1a3c4fb5cbe38669'),
     ('PROCEDIMIENTO', 'sp_cor_listas_actualizar', NULL, 'IN p_id_lista, IN p_descripcion', 'procedimientosCorreo.sql', '16fa5be47c9ecf4dce844ed207210a87'),
     ('PROCEDIMIENTO', 'sp_cor_listas_eliminar', NULL, 'IN p_id_lista', 'procedimientosCorreo.sql', '8e4fd023aeeb3c76374c30baedfe16a1'),
+    ('FUNCION', 'fn_internet_red_error', NULL, 'p_red, p_mascara, p_gateway, p_broadcast', 'procedimientosInternet.sql', '11b4d26caf3a788babeee69257e25d4c'),
+    ('PROCEDIMIENTO', 'sp_internet_servicios_insertar', NULL, 'IN p_id_servicio, IN p_id_proveedor, IN p_id_suscriptor, IN p_direccion_red, IN p_mascara_red, IN p_gateway_red, IN p_broadcast_red, IN p_id_predio, IN p_ubicacion, OUT p_id', 'procedimientosInternet.sql', '0ecb6e871de5a13d9e0a8d4142e9dc02'),
+    ('PROCEDIMIENTO', 'sp_internet_servicios_actualizar', NULL, 'IN p_id, IN p_id_servicio, IN p_id_proveedor, IN p_id_suscriptor, IN p_direccion_red, IN p_mascara_red, IN p_gateway_red, IN p_broadcast_red, IN p_id_predio, IN p_ubicacion', 'procedimientosInternet.sql', '69462b4c2163c34fcd7cfa5ebbfa3144'),
+    ('PROCEDIMIENTO', 'sp_internet_servicios_eliminar', NULL, 'IN p_id', 'procedimientosInternet.sql', '505b67dfae4ae40c78699959e28252da'),
+    ('PROCEDIMIENTO', 'sp_internet_servicios_obtener', NULL, 'IN p_id', 'procedimientosInternet.sql', '34a4ce4e910f26f1a26b9ac1b4fe70cf'),
+    ('PROCEDIMIENTO', 'sp_internet_servicios_listar', NULL, 'IN p_id_proveedor, IN p_id_predio, IN p_buscar', 'procedimientosInternet.sql', '30259f8817f1102d45ab272be77e25da'),
+    ('PROCEDIMIENTO', 'sp_internet_servicios_historial', NULL, 'IN p_id, IN p_limite, IN p_desplazamiento', 'procedimientosInternet.sql', 'a7227237b777909b2d56ca7af1912836'),
+    ('PROCEDIMIENTO', 'sp_internet_archivos_insertar', NULL, 'IN p_id, IN p_tipo_arch, IN p_path_arch, OUT p_num_linea', 'procedimientosInternet.sql', '94648308897dab737b6cf73402de581f'),
+    ('PROCEDIMIENTO', 'sp_internet_archivos_actualizar', NULL, 'IN p_id, IN p_num_linea, IN p_tipo_arch, IN p_path_arch', 'procedimientosInternet.sql', '61b937144f1880e4b13d47ec5c18ada4'),
+    ('PROCEDIMIENTO', 'sp_internet_archivos_eliminar', NULL, 'IN p_id, IN p_num_linea', 'procedimientosInternet.sql', '4f01d5da7d6a780a02d15e32d00ddd3b'),
+    ('PROCEDIMIENTO', 'sp_internet_archivos_obtener', NULL, 'IN p_id, IN p_num_linea', 'procedimientosInternet.sql', '37938da08e7a211667e2bc48aefd8947'),
+    ('PROCEDIMIENTO', 'sp_internet_archivos_listar', NULL, 'IN p_id, IN p_tipo_arch', 'procedimientosInternet.sql', 'cebf45f3b7eae4b4e4e3ac9139798aa4'),
     ('DISPARADOR', 'trg_geo_distritos_cp_ins', 'geo_distritos', NULL, '02_procedimientos.sql', '7929e142782918ab014c6bd8704efa9a'),
     ('DISPARADOR', 'trg_geo_distritos_cp_upd', 'geo_distritos', NULL, '02_procedimientos.sql', 'db352b806638fa82908a1e5b689756dc'),
     ('DISPARADOR', 'trg_personas_cp_ins', 'personas', NULL, '02_procedimientos.sql', 'f70a525df46dd3e4fdd8f9ebb64fa5b4'),
@@ -821,6 +847,9 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('DISPARADOR', 'trg_valida_num_moviles_upd', 'num_moviles', NULL, 'procedimientosDispositivos.sql', 'd0ab0d9d7e1eab583c5e298e33fc10c4'),
     ('DISPARADOR', 'trg_valida_dir_imeis_ins', 'dir_imeis', NULL, 'procedimientosDispositivos.sql', '5e19deb47cb16eb0fb32914b1239c658'),
     ('DISPARADOR', 'trg_valida_dir_imeis_upd', 'dir_imeis', NULL, 'procedimientosDispositivos.sql', '5e19deb47cb16eb0fb32914b1239c658'),
+    ('DISPARADOR', 'trg_valida_archivos_equipo_ins', 'archivos', NULL, 'procedimientosDispositivos.sql', '00997c92af6c496728683465fba9f822'),
+    ('DISPARADOR', 'trg_valida_archivos_equipo_upd', 'archivos', NULL, 'procedimientosDispositivos.sql', '00997c92af6c496728683465fba9f822'),
+    ('DISPARADOR', 'trg_borrar_archivos_equipos_del', 'equipos', NULL, 'procedimientosDispositivos.sql', '244781ec0675f96cbe9cf38f002ee224'),
     ('DISPARADOR', 'trg_aud_tipo_equipos_ins', 'tipo_equipos', NULL, 'procedimientosDispositivos.sql', 'e258461e3c688638c693f1d81647c9ed'),
     ('DISPARADOR', 'trg_aud_tipo_equipos_upd', 'tipo_equipos', NULL, 'procedimientosDispositivos.sql', '252e09e7c3ec91f0ad9d06656b95b14d'),
     ('DISPARADOR', 'trg_aud_tipo_equipos_del', 'tipo_equipos', NULL, 'procedimientosDispositivos.sql', '07f0e16665dafe67da6a83978d6e7e31'),
@@ -875,9 +904,9 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('DISPARADOR', 'trg_aud_herramientas_ins', 'herramientas', NULL, 'procedimientosDispositivos.sql', '01938c9014ef04d3bdfe0e75dcd97b90'),
     ('DISPARADOR', 'trg_aud_herramientas_upd', 'herramientas', NULL, 'procedimientosDispositivos.sql', 'a7e860cbad36ce1f08c8f46af9e55947'),
     ('DISPARADOR', 'trg_aud_herramientas_del', 'herramientas', NULL, 'procedimientosDispositivos.sql', '00a0d91d81e5dff6b92e6688b6bc01e3'),
-    ('DISPARADOR', 'trg_aud_archivos_ins', 'archivos', NULL, 'procedimientosDispositivos.sql', '7597856fd9b6413a4ddd2290cc1c23f2'),
-    ('DISPARADOR', 'trg_aud_archivos_upd', 'archivos', NULL, 'procedimientosDispositivos.sql', '4a47ef7f3091ccdd79bdd32206f6b4cd'),
-    ('DISPARADOR', 'trg_aud_archivos_del', 'archivos', NULL, 'procedimientosDispositivos.sql', 'ad2931758d55103c060ac38f8bdd0abf'),
+    ('DISPARADOR', 'trg_aud_archivos_ins', 'archivos', NULL, 'procedimientosDispositivos.sql', '850324f26517e0aa86d608cdd9caef2d'),
+    ('DISPARADOR', 'trg_aud_archivos_upd', 'archivos', NULL, 'procedimientosDispositivos.sql', '2a0e530cbe6a7ef834b3f5fb7d19b3bb'),
+    ('DISPARADOR', 'trg_aud_archivos_del', 'archivos', NULL, 'procedimientosDispositivos.sql', '789dbc36e9be3873010e5f7d47801889'),
     ('DISPARADOR', 'trg_aud_puertos_switch_ins', 'puertos_switch', NULL, 'procedimientosDispositivos.sql', 'bfcc141e08740e91036f0ded58eb64e3'),
     ('DISPARADOR', 'trg_aud_puertos_switch_upd', 'puertos_switch', NULL, 'procedimientosDispositivos.sql', '89198a7aa693a1d0aafd36c42bf40452'),
     ('DISPARADOR', 'trg_aud_puertos_switch_del', 'puertos_switch', NULL, 'procedimientosDispositivos.sql', '8c549e668b6324af6f315d292a5a5fcc'),
@@ -898,6 +927,16 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('DISPARADOR', 'trg_aud_cor_listas_ins', 'cor_listas', NULL, 'procedimientosCorreo.sql', '96f1288c9029b3b806a3cefa2b8c3be6'),
     ('DISPARADOR', 'trg_aud_cor_listas_upd', 'cor_listas', NULL, 'procedimientosCorreo.sql', 'd4b6ab5884cdaaa92d5b06334c6841ee'),
     ('DISPARADOR', 'trg_aud_cor_listas_del', 'cor_listas', NULL, 'procedimientosCorreo.sql', 'e239112ad187153dc7f457ef132071a7'),
+    ('DISPARADOR', 'trg_mayus_internet_servicios_ins', 'internet_servicios', NULL, 'procedimientosInternet.sql', 'd2f767bd4aea852d611ac5b1c9fdbebd'),
+    ('DISPARADOR', 'trg_mayus_internet_servicios_upd', 'internet_servicios', NULL, 'procedimientosInternet.sql', 'd2f767bd4aea852d611ac5b1c9fdbebd'),
+    ('DISPARADOR', 'trg_valida_internet_servicios_ins', 'internet_servicios', NULL, 'procedimientosInternet.sql', 'da64e259a8b976889e2496acd78c47cc'),
+    ('DISPARADOR', 'trg_valida_internet_servicios_upd', 'internet_servicios', NULL, 'procedimientosInternet.sql', 'da64e259a8b976889e2496acd78c47cc'),
+    ('DISPARADOR', 'trg_valida_archivos_internet_ins', 'archivos', NULL, 'procedimientosInternet.sql', 'd3972c1cef8ad55b633864c01d143ab2'),
+    ('DISPARADOR', 'trg_valida_archivos_internet_upd', 'archivos', NULL, 'procedimientosInternet.sql', 'd3972c1cef8ad55b633864c01d143ab2'),
+    ('DISPARADOR', 'trg_borrar_archivos_internet_servicios_del', 'internet_servicios', NULL, 'procedimientosInternet.sql', '8177a81895d2ead86bc2bc016122d3f2'),
+    ('DISPARADOR', 'trg_aud_internet_servicios_ins', 'internet_servicios', NULL, 'procedimientosInternet.sql', '8c21d35f68bf1373052fca239941bd4f'),
+    ('DISPARADOR', 'trg_aud_internet_servicios_upd', 'internet_servicios', NULL, 'procedimientosInternet.sql', '4f3afcd960599e22098496300094bc7c'),
+    ('DISPARADOR', 'trg_aud_internet_servicios_del', 'internet_servicios', NULL, 'procedimientosInternet.sql', '377d983640ffd8aeff69558e375e46b7'),
     ('INDICE', 'idx_aud_tabla_llave', 'aud_auditorias', NULL, 'creacionDispositivo.sql', NULL),
     ('INDICE', 'idx_logev_nombre_equipo', 'log_eventos', NULL, 'creacionLogs.sql', NULL),
     ('INDICE', 'idx_corlis_origen', 'cor_listas', NULL, 'creacionCorreo.sql', NULL),
@@ -922,6 +961,7 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('DATOS', 'procesadores', NULL, '2', 'insercionDispositivos.sql', NULL),
     ('DATOS', 'sis_operativos', NULL, '15', 'insercionDispositivos.sql', NULL),
     ('DATOS', 'tipo_archivos', NULL, '10', 'insercionDispositivos.sql', NULL),
+    ('DATOS', 'tipo_archivos', NULL, '11', 'insercionInternet.sql', NULL),
     ('DATOS', 'tipo_equipos', NULL, '28', 'insercionDispositivos.sql', NULL),
     ('DATOS', 'tipo_herramientas', NULL, '4', 'insercionDispositivos.sql', NULL),
     ('DATOS', 'tipo_roles', NULL, '5', 'insercionDispositivos.sql', NULL);
@@ -1104,7 +1144,7 @@ SELECT 'AVISO', CONCAT(IF(r.ROUTINE_TYPE = 'FUNCTION', 'Función ', 'Procedimien
  WHERE r.ROUTINE_SCHEMA = DATABASE()
    -- Solo los de estos módulos: si la base tiene otros, de una versión
    -- anterior del modelo de datos, no se cuentan aquí.
-   AND r.ROUTINE_NAME REGEXP '^(sp_(personas|usr|cat|geo|prv|aud|pad|equipos|archivos|categoria|dir|edificios|estado|firmwares|marcas|modelos|num|procesadores|puertos|sis|tipo|log|cor)_|fn_(formato_telefono|formato_mac|categoria_por_nombre|rotulo_puerto)$)'
+   AND r.ROUTINE_NAME REGEXP '^(sp_(personas|usr|cat|geo|prv|aud|pad|equipos|archivos|categoria|dir|edificios|estado|firmwares|marcas|modelos|num|procesadores|puertos|sis|tipo|log|cor|internet)_|fn_(formato_telefono|formato_mac|categoria_por_nombre|rotulo_puerto|internet_red_error)$)'
    AND NOT EXISTS (SELECT 1 FROM rev_esperado e
                     WHERE e.tipo IN ('PROCEDIMIENTO', 'FUNCION') AND e.nombre = r.ROUTINE_NAME);
 
@@ -1154,7 +1194,7 @@ BEGIN NOT ATOMIC
          WHERE c.TABLE_SCHEMA = DATABASE()
            AND c.DATA_TYPE IN ('char', 'varchar', 'text')
            AND (c.TABLE_NAME IN (SELECT e.nombre FROM rev_esperado e WHERE e.tipo = 'DATOS')
-                OR c.TABLE_NAME IN ('personas', 'edificios', 'equipos'))
+                OR c.TABLE_NAME IN ('personas', 'edificios', 'equipos', 'internet_servicios'))
            AND c.COLUMN_NAME NOT LIKE '%path%' AND c.COLUMN_NAME NOT LIKE '%hash%';
     DECLARE c_datos CURSOR FOR
         SELECT e.nombre, CAST(e.valor AS UNSIGNED), e.archivo

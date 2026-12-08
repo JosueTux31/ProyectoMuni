@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'apps.dispositivos',
     'apps.logs',
     'apps.correo',
+    'apps.internet',
 ]
 
 MIDDLEWARE = [

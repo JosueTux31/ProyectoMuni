@@ -501,9 +501,9 @@ def _validar_documento(archivo):
     return extension
 
 
-def _guardar(id_disp, archivo, extension):
+def _guardar(id_disp, archivo, extension, carpeta="dispositivos"):
     base = slugify(Path(archivo.name).stem)[:60] or "documento"
-    return archivos.almacen().save(f"dispositivos/{id_disp}/{base}-{uuid.uuid4().hex[:8]}{extension}", archivo)
+    return archivos.almacen().save(f"{carpeta}/{id_disp}/{base}-{uuid.uuid4().hex[:8]}{extension}", archivo)
 
 
 class DocumentoDispositivoViewSet(SPViewSet):
@@ -529,10 +529,19 @@ class DocumentoDispositivoViewSet(SPViewSet):
     serializer_filtros_class = s.DocumentoFiltrosSerializer
 
     recurso_archivos = "dispositivos"
+    # Registro dueño de los archivos (el módulo de enlaces de internet usa
+    # esta misma vista con su enlace en lugar del equipo)
+    sp_padre = "sp_equipos_obtener"
+    padre_no_existe = "El dispositivo no existe."
+    carpeta_archivos = "dispositivos"
 
     @staticmethod
     def _tipo_firma(num_linea):
         return f"documentos/{num_linea}/archivo"
+
+    @property
+    def _campo_padre(self):
+        return self.campos_padre[0]
 
     def get_permissions(self):
         if self.action == "descargar":
@@ -555,20 +564,20 @@ class DocumentoDispositivoViewSet(SPViewSet):
         fila["es_imagen"] = es_imagen
         fila["tiene_vista_previa"] = extension in EXT_VISTA_PREVIA
         fila["imagen_url"] = (archivos.url_firmada(self.recurso_archivos, self._tipo_firma(fila["num_linea"]),
-                                                   fila["id_disp"], ruta) if es_imagen else None)
+                                                   fila[self._campo_padre], ruta) if es_imagen else None)
         return fila
 
     # POST /dispositivos/<id_disp>/documentos/
     def create(self, request, **kwargs):
-        id_disp = kwargs["id_disp"]
+        id_disp = kwargs[self._campo_padre]
         datos = self._validar(s.DocumentoSerializer, request.data)
         archivo = request.FILES.get("archivo")
         extension = _validar_documento(archivo)
-        filas, _ = llamar_sp("sp_equipos_obtener", [id_disp])
+        filas, _ = llamar_sp(self.sp_padre, [id_disp])
         if not filas:
-            raise NotFound("El dispositivo no existe.")
+            raise NotFound(self.padre_no_existe)
 
-        ruta = _guardar(id_disp, archivo, extension)
+        ruta = _guardar(id_disp, archivo, extension, self.carpeta_archivos)
         try:
             _, num_linea = llamar_sp(f"{self.sp}_insertar", [id_disp, datos["id_doc"], ruta], con_salida=True)
         except Exception:
@@ -586,7 +595,7 @@ class DocumentoDispositivoViewSet(SPViewSet):
         archivo = request.FILES.get("archivo")
         nueva = None
         if archivo is not None:
-            nueva = _guardar(kwargs["id_disp"], archivo, _validar_documento(archivo))
+            nueva = _guardar(kwargs[self._campo_padre], archivo, _validar_documento(archivo), self.carpeta_archivos)
         try:
             llamar_sp(f"{self.sp}_actualizar", pk + [datos["id_doc"], nueva or actual["path_docs"]])
         except Exception:
@@ -605,7 +614,8 @@ class DocumentoDispositivoViewSet(SPViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # GET /dispositivos/<id_disp>/documentos/<num_linea>/archivo/
-    def descargar(self, request, id_disp, num_linea):
+    def descargar(self, request, num_linea, **kwargs):
+        id_disp = kwargs[self._campo_padre]
         autenticado = getattr(request.user, "is_authenticated", False)
         filas, _ = llamar_sp(f"{self.sp}_obtener", [id_disp, num_linea])
         ruta = filas[0]["path_docs"] if filas else None
@@ -630,8 +640,8 @@ class DocumentoDispositivoViewSet(SPViewSet):
         return respuesta
 
     # GET /dispositivos/<id_disp>/documentos/<num_linea>/vista-previa/
-    def vista_previa(self, request, id_disp, num_linea):
-        ruta = self._obtener([id_disp, num_linea])["path_docs"]
+    def vista_previa(self, request, num_linea, **kwargs):
+        ruta = self._obtener([kwargs[self._campo_padre], num_linea])["path_docs"]
         extension = Path(ruta).suffix.lower()
 
         if extension in EXT_TEXTO:
