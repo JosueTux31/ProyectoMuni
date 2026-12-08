@@ -875,13 +875,13 @@ export async function conexionesHTML(idDisp) {
    Página «Switches»: todos los equipos de red con puertos
    ===================================================================== */
 export async function vistaSwitches(cont, _params, ctx) {
-  ctx.migas([{ texto: "Switches" }]);
+  ctx.migas([{ texto: "Equipo y puertos" }]);
   const q = ctx.query || new URLSearchParams();
   cont.innerHTML = `
     <div class="encabezado">
       <div>
-        <h1>Switches y puertos</h1>
-        <p>El frente de cada switch con lo que tiene conectado. Pase el mouse por un puerto para ver el resumen y haga clic para ver el equipo completo${ctx.esAdmin ? " o asignarlo" : ""}.</p>
+        <h1>Equipo y puertos</h1>
+        <p>El frente de cada switch y demás equipos con puertos, con lo que tienen conectado. Pase el mouse por un puerto para ver el resumen y haga clic para ver el equipo completo${ctx.esAdmin ? " o asignarlo" : ""}.</p>
       </div>
       <div class="encabezado__acciones no-imprimir">
         <button type="button" class="btn btn--secundario" data-exportar>${icono("descargar")}Exportar (CSV)</button>
@@ -933,7 +933,7 @@ export async function vistaSwitches(cont, _params, ctx) {
       </div>` : "";
     if (!equipos.length) {
       caja.innerHTML = vacioHTML({
-        icono: "switch", titulo: "No hay switches con puertos",
+        icono: "switch", titulo: "No hay equipos con puertos",
         texto: "Registre el switch como equipo de red (tipo SWITCH) con la cantidad de puertos Ethernet y SFP: aquí aparecerá su frente.",
         boton: ctx.esAdmin ? `<a class="btn btn--primario" href="#/red/dispositivos/nuevo">${icono("mas")}Registrar un switch</a>` : "",
       });

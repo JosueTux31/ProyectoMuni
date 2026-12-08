@@ -352,7 +352,7 @@ function atajosRed(ctx) {
     ctx.esAdmin
       ? item("#/red/dispositivos/nuevo", "mas", "Registrar un equipo", "Laptop, impresora, celular, switch… con los datos de cada uno")
       : item("#/red/dispositivos", "red", "Buscar un equipo", "Por serie, placa, nombre en la red, responsable, IP o MAC"),
-    item("#/red/switches", "switch", "Switches y puertos", "Qué equipo está conectado a cada puerto"),
+    item("#/red/switches", "switch", "Equipo y puertos", "Qué equipo está conectado a cada puerto"),
     item("#/red/edificios", "edificio", "Edificios", "Dónde están los equipos"),
     item("#/red/marcas", "etiqueta", "Marcas y modelos", "Por tipo de equipo"),
     item("#/red/catalogos/tipos-dispositivos", "equipo", "Tipos de equipo", "Cada uno en su categoría"),
@@ -2149,6 +2149,9 @@ export async function vistaMarcas(cont, _params, ctx) {
   async function cargar() {
     try {
       [marcas, modelos] = await Promise.all([api(`${RECURSO}/marcas/`), api(`${RECURSO}/modelos/`)]);
+      // Ordenadas por marca: todas las de la misma marca seguidas, cada una con su tipo
+      marcas.sort((x, y) => x.descripcion.localeCompare(y.descripcion, "es")
+        || x.tipo_dispositivo.localeCompare(y.tipo_dispositivo, "es"));
     } catch (e) {
       cajaMarcas.innerHTML = `<div class="panel__cuerpo">${errorHTML(e.message)}</div>`;
       cajaModelos.innerHTML = "";
