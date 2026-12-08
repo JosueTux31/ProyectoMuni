@@ -1144,8 +1144,14 @@ DELIMITER ;
 /*                                                                              */
 /********************************************************************************/
 -- Tabla archivos: manuales, garantías, configuraciones, respaldos... de cada
--- equipo. El archivo vive en el servidor; aquí va su ruta.
-/* Si la tabla existe se avisa; si no, se crea con sus llaves */
+-- equipo, y las configuraciones, infografías y notas de cada enlace de
+-- internet. El archivo vive en el servidor; aquí va su ruta.
+-- origen dice de quién es el archivo: EQUIPO (id = equipos.id) o INTERNET
+-- (id = internet_servicios.id). Como id apunta a una tabla distinta según
+-- el origen, no lleva llave foránea: los disparadores trg_archivos_* revisan
+-- que el equipo o el enlace exista, y al borrar uno se borran sus archivos.
+/* Si la tabla existe se avisa (y si es de antes del módulo de internet se le
+   agrega la columna origen); si no, se crea con sus llaves */
 DELIMITER $$
 BEGIN NOT ATOMIC
   IF EXISTS (SELECT 1 FROM information_schema.TABLES
@@ -1153,9 +1159,54 @@ BEGIN NOT ATOMIC
     SELECT '***********************************************************************************************' AS ''
      UNION ALL SELECT '¡La tabla archivos ya existe!'
      UNION ALL SELECT '***********************************************************************************************';
+
+    /* Bases de antes del módulo de internet: los archivos que ya hay son de
+       equipos. Se quita la llave foránea a equipos y la llave primaria pasa a
+       ser (origen, id, num_linea). No se borra ningún archivo. */
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'archivos'
+                      AND COLUMN_NAME = 'origen') THEN
+      IF EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+                  WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'archivos'
+                    AND CONSTRAINT_NAME = 'fk_archivos_equipo') THEN
+        ALTER TABLE archivos DROP FOREIGN KEY fk_archivos_equipo;
+        SELECT '***********************************************************************************************' AS ''
+         UNION ALL SELECT '¡Se quitó la llave foránea fk_archivos_equipo: ahora la revisan los disparadores!'
+         UNION ALL SELECT '***********************************************************************************************';
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'archivos'
+                    AND INDEX_NAME = 'fk_archivos_equipo') THEN
+        ALTER TABLE archivos DROP INDEX fk_archivos_equipo;
+      END IF;
+
+      ALTER TABLE archivos
+        ADD COLUMN origen VARCHAR(10) NOT NULL DEFAULT 'EQUIPO' FIRST;
+      SELECT '***********************************************************************************************' AS ''
+       UNION ALL SELECT '¡Se agregó la columna origen a la tabla archivos: los archivos que había quedaron como EQUIPO!'
+       UNION ALL SELECT '***********************************************************************************************';
+
+      ALTER TABLE archivos
+        DROP PRIMARY KEY,
+        ADD CONSTRAINT pk_archivos PRIMARY KEY (origen, id, num_linea);
+      SELECT '***********************************************************************************************' AS ''
+       UNION ALL SELECT '¡La llave primaria pk_archivos ahora es (origen, id, num_linea)!'
+       UNION ALL SELECT '***********************************************************************************************';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+                    WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'archivos'
+                      AND CONSTRAINT_NAME = 'ck_archivos_origen') THEN
+      ALTER TABLE archivos
+        ADD CONSTRAINT ck_archivos_origen CHECK (origen IN ('EQUIPO', 'INTERNET'));
+      SELECT '***********************************************************************************************' AS ''
+       UNION ALL SELECT '¡La restricción ck_archivos_origen se creó correctamente!'
+       UNION ALL SELECT '***********************************************************************************************';
+    END IF;
   ELSE
     CREATE TABLE archivos (
-      id        INT NOT NULL,                          -- código del equipo
+      origen    VARCHAR(10) NOT NULL DEFAULT 'EQUIPO', -- EQUIPO o INTERNET
+      id        INT NOT NULL,                          -- código del equipo o del enlace de internet
       num_linea INT NOT NULL,
       tipo_arch INT NOT NULL,                          -- tabla catálogo tipo_archivos
       path_arch VARCHAR(255) NOT NULL,                 -- ruta del archivo en el servidor
@@ -1168,9 +1219,16 @@ BEGIN NOT ATOMIC
 
     /* Llave primaria de la tabla archivos */
     ALTER TABLE archivos
-      ADD CONSTRAINT pk_archivos PRIMARY KEY (id, num_linea);
+      ADD CONSTRAINT pk_archivos PRIMARY KEY (origen, id, num_linea);
     SELECT '***********************************************************************************************' AS ''
      UNION ALL SELECT '¡La llave primaria pk_archivos se creó correctamente!'
+     UNION ALL SELECT '***********************************************************************************************';
+
+    /* Restricción ck_archivos_origen */
+    ALTER TABLE archivos
+      ADD CONSTRAINT ck_archivos_origen CHECK (origen IN ('EQUIPO', 'INTERNET'));
+    SELECT '***********************************************************************************************' AS ''
+     UNION ALL SELECT '¡La restricción ck_archivos_origen se creó correctamente!'
      UNION ALL SELECT '***********************************************************************************************';
 
     /* Índice idx_archivos_tipo */
@@ -1178,13 +1236,6 @@ BEGIN NOT ATOMIC
       ADD INDEX idx_archivos_tipo (tipo_arch);
     SELECT '***********************************************************************************************' AS ''
      UNION ALL SELECT '¡El índice idx_archivos_tipo se creó correctamente!'
-     UNION ALL SELECT '***********************************************************************************************';
-
-    /* Llave foránea fk_archivos_equipo */
-    ALTER TABLE archivos
-      ADD CONSTRAINT fk_archivos_equipo FOREIGN KEY (id) REFERENCES equipos(id) ON DELETE CASCADE;
-    SELECT '***********************************************************************************************' AS ''
-     UNION ALL SELECT '¡La llave foránea fk_archivos_equipo se creó correctamente!'
      UNION ALL SELECT '***********************************************************************************************';
 
     /* Llave foránea fk_archivos_tipo */

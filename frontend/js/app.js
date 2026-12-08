@@ -1,5 +1,6 @@
 // Arranque: inicio de sesión, menú de módulos, estructura, menú lateral y rutas.
-// Módulos de este sistema: usuarios y proveedores, equipos municipales, análisis de logs, correo institucional, y licencias y reportes.
+// Módulos de este sistema: usuarios y proveedores, equipos municipales, análisis de logs, correo institucional, licencias y reportes,
+// y enlaces de internet.
 import { CONFIG } from "./config.js";
 import { api, cuandoExpireSesion, ErrorApi, sesion } from "./api.js";
 import {
@@ -24,6 +25,7 @@ import {
   vistaAviso, vistaAvisos, vistaCompararCorreos, vistaConfigCorreo, vistaEnviarAviso, vistaInicioCorreo, vistaListaCorreos,
 } from "./correo.js";
 import { vistaInicioLicencias, vistaLicCorreo, vistaLicMicroclaudia } from "./licencias.js";
+import { vistaEnlace, vistaEnlaceNuevo, vistaEnlaces, vistaInicioInternet } from "./internet.js";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -150,6 +152,7 @@ const MODULOS = {
   logs: { nombre: "Análisis de logs", inicio: "#/logs", icono: "logs", soloAdmin: true },
   correo: { nombre: "Correo institucional", inicio: "#/correo", icono: "correo", soloAdmin: true },
   licencias: { nombre: "Licencias y reportes", inicio: "#/licencias", icono: "licencia", soloAdmin: true },
+  internet: { nombre: "Enlaces de internet", inicio: "#/internet", icono: "web" },
 };
 let moduloActual = null;
 
@@ -159,6 +162,7 @@ function moduloDeRuta(r) {
   if (r === "logs" || r.startsWith("logs/")) return "logs";
   if (r === "correo" || r.startsWith("correo/")) return "correo";
   if (r === "licencias" || r.startsWith("licencias/")) return "licencias";
+  if (r === "internet" || r.startsWith("internet/")) return "internet";
   // Mi perfil se queda en el módulo donde estaba la persona
   if (r === "perfil" || r.startsWith("perfil/")) return moduloActual || "usuarios";
   return "usuarios";
@@ -229,6 +233,14 @@ const RUTAS = [
   { patron: /^licencias\/microclaudia$/, vista: vistaLicMicroclaudia, soloAdmin: true },
   { patron: /^licencias\/google$/, vista: (cont, params, ctx) => vistaLicCorreo(cont, params, ctx, "GOOGLE"), soloAdmin: true },
   { patron: /^licencias\/sophos$/, vista: (cont, params, ctx) => vistaLicCorreo(cont, params, ctx, "SOPHOS"), soloAdmin: true },
+  // Enlaces de internet (consultar: todos; cambios: administradores)
+  { patron: /^internet$/, vista: vistaInicioInternet },
+  { patron: /^internet\/enlaces$/, vista: vistaEnlaces },
+  { patron: /^internet\/enlaces\/nuevo$/, vista: vistaEnlaceNuevo, soloAdmin: true },
+  { patron: /^internet\/enlaces\/(\d+)(?:\/([\w-]+))?$/, vista: vistaEnlace },
+  // Los tipos de archivo son el mismo catálogo de los equipos
+  { patron: /^internet\/catalogos\/(tipos-documentos)$/, vista: (cont, params, ctx) => vistaCatalogo(cont, params, ctx, "red") },
+  { patron: /^internet\/auditoria$/, vista: vistaAuditoria, soloAdmin: true },
 ];
 
 let navegacion = 0;
@@ -358,6 +370,8 @@ async function vistaModulos(cont, _params, ctx) {
         ["avisos enviados", "personas sin correo"]) : ""}
       ${ctx.esAdmin ? tarjeta("licencias", "Control de licencias: equipos sin Microclaudia, equipos dados de baja que la conservan, y las cuentas de Google y de Sophos Email contra el personal: quién no tiene correo, cuentas de personal retirado y cuentas sin uso.",
         ["licencias de Microclaudia", "cuentas de Google"]) : ""}
+      ${tarjeta("internet", "Servicios de internet de cada proveedor: identificación del servicio y del suscriptor, red con máscara, gateway y broadcast, el edificio donde está cada enlace, y sus archivos de configuración de red, infografías y notas.",
+        ["enlaces", "edificios con internet"])}
     </div>
     ${ctx.esAdmin ? "" : `<div class="aviso aviso--ocre" style="margin-top:20px">${icono("candado")}<span>Su rol permite consultar la información de estos módulos. Los cambios los hace un administrador.</span></div>`}`;
 
@@ -365,7 +379,7 @@ async function vistaModulos(cont, _params, ctx) {
   const pintar = (clave, valores) => {
     cont.querySelectorAll(`[data-datos="${clave}"] b`).forEach((b, i) => { b.textContent = valores[i] ?? "—"; });
   };
-  const [usuarios, proveedores, dispositivos, edificios, importaciones, envios, personal, listasGoogle] = await Promise.allSettled([
+  const [usuarios, proveedores, dispositivos, edificios, importaciones, envios, personal, listasGoogle, enlaces] = await Promise.allSettled([
     api("usuarios/", { query: { activo: true } }),
     api("proveedores/", { query: { activo: true } }),
     api("dispositivos/", { query: { activo: true } }),
@@ -374,11 +388,13 @@ async function vistaModulos(cont, _params, ctx) {
     ctx.esAdmin ? api("correo/envios/") : Promise.resolve([]),
     ctx.esAdmin ? api("correo/personal/") : Promise.resolve([]),
     ctx.esAdmin ? api("correo/listas/", { query: { origen: "GOOGLE" } }) : Promise.resolve([]),
+    api("internet/enlaces/"),
   ]);
   if (!ctx.vigente()) return;
   const n = (r) => (r.status === "fulfilled" ? r.value.length : null);
   pintar("usuarios", [n(usuarios), n(proveedores)]);
   pintar("red", [n(dispositivos), n(edificios)]);
+  pintar("internet", [n(enlaces), enlaces.status === "fulfilled" ? new Set(enlaces.value.map((e) => e.id_predio)).size : null]);
   if (ctx.esAdmin) {
     const eventos = importaciones.status === "fulfilled"
       ? importaciones.value.reduce((s, x) => s + (Number(x.total_eventos) || 0), 0).toLocaleString("es-CR") : null;

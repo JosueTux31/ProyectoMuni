@@ -2,7 +2,7 @@
 # =====================================================================
 #  reinstalar_base.sh - vuelve a correr la base gestion_redes de los
 #  módulos de usuarios y proveedores, de equipos municipales, de
-#  análisis de logs y de correo institucional
+#  análisis de logs, de correo institucional y de enlaces de internet
 # ---------------------------------------------------------------------
 #  Ejecute en el servidor, desde la carpeta sql del backend:
 #     cd ~/repo_muni/backend/sql
@@ -27,6 +27,9 @@
 #         logs/insercionLogs.sql
 #         correo/creacionCorreo.sql
 #         correo/procedimientosCorreo.sql
+#         internet/creacionInternet.sql
+#         internet/procedimientosInternet.sql
+#         internet/insercionInternet.sql
 #       Todos se pueden ejecutar más de una vez: no duplican ni borran datos.
 #    4. Corrige tildes dañadas en catálogos y territorio (reparar_letras.sql).
 #    5. Ejecuta revisar_base.sql y muestra si la base quedó como debe.
@@ -54,6 +57,9 @@ SCRIPTS=(
   logs/insercionLogs.sql
   correo/creacionCorreo.sql
   correo/procedimientosCorreo.sql
+  internet/creacionInternet.sql
+  internet/procedimientosInternet.sql
+  internet/insercionInternet.sql
 )
 
 MODO="normal"

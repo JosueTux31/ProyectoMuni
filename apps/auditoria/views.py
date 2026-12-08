@@ -64,6 +64,12 @@ def _a_pagina(tabla, datos):
     cambios = _NOMBRES_PAGINA.get(tabla)
     if not cambios or not isinstance(datos, dict):
         return datos
+    if tabla == "archivos":
+        # La tabla archivos guarda los de los equipos y los de los enlaces de
+        # internet: el origen ya está en la llave (INTERNET/<id>/<línea>)
+        if datos.get("origen") == "INTERNET":
+            cambios = {**cambios, "id": "id_enlace"}
+        datos = {k: v for k, v in datos.items() if k != "origen"}
     return {cambios.get(k, k): v for k, v in datos.items()}
 
 
