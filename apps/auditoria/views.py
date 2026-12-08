@@ -9,7 +9,7 @@ from apps.core.archivos import url_firmada
 from apps.core.db import llamar_sp
 from apps.core.permisos import Autenticado
 
-ACCIONES = ("INSERTAR", "ACTUALIZAR", "ELIMINAR", "INICIO_SESION", "CIERRE_SESION", "INICIO_FALLIDO")
+ACCIONES = ("INSERTAR", "ACTUALIZAR", "ELIMINAR", "INICIO_SESION", "CIERRE_SESION", "INICIO_FALLIDO", "LECTURA_SMS")
 
 
 class FiltrosSerializer(serializers.Serializer):

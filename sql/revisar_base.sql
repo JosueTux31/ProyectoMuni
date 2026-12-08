@@ -2,12 +2,13 @@
 --  revisar_base.sql - ¿La base gestion_redes está como debe?
 -- ---------------------------------------------------------------------
 --  Módulos de usuarios y proveedores, de equipos municipales, de
---  análisis de logs, de correo institucional y de enlaces de internet.
---  Compara la base con lo que crean los scripts de las carpetas
---  instalacion, dispositivos, logs, correo e internet:
---    - 50 tablas con sus 357 columnas
---    - 261 procedimientos (parámetros y contenido) y 5 funciones
---    - 226 disparadores
+--  análisis de logs, de correo institucional, de enlaces de internet y
+--  de ubicación de portátiles. Compara la base con lo que crean los
+--  scripts de las carpetas instalacion, dispositivos, logs, correo,
+--  internet y portatiles:
+--    - 53 tablas con sus 385 columnas
+--    - 273 procedimientos (parámetros y contenido) y 6 funciones
+--    - 231 disparadores
 --    - los datos iniciales de los catálogos y el usuario administrador
 --  No cambia nada en la base: solo lee.
 --
@@ -445,6 +446,37 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('COLUMNA', 'internet_servicios', 'ubicacion', 'varchar:255', 'creacionInternet.sql', NULL),
     ('COLUMNA', 'internet_servicios', 'creado_en', NULL, 'creacionInternet.sql', NULL),
     ('COLUMNA', 'internet_servicios', 'actualizado_en', NULL, 'creacionInternet.sql', NULL),
+    ('TABLA', 'smss_configuracion', NULL, NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'id', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'ruta', 'varchar:255', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'lectura_automatica', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'ultima_lectura', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'ultima_lectura_archivos', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'ultima_lectura_nuevos', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'ultima_lectura_error', 'varchar:255', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_configuracion', 'actualizado_en', NULL, 'creacionPortatiles.sql', NULL),
+    ('TABLA', 'smss', NULL, NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'id', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'cod_pais', 'varchar:4', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'num_celular', 'varchar:20', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'fecha_hora_envio', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'fecha_hora_recibido', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'imei', 'varchar:20', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'id_equipo', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'nom_equipo', 'varchar:100', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'coordenadas_gps', 'varchar:60', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'latitud', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'longitud', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'mensaje', 'varchar:500', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'texto', 'varchar:1000', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'archivo', 'varchar:255', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'fecha_archivo', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss', 'creado_en', NULL, 'creacionPortatiles.sql', NULL),
+    ('TABLA', 'smss_errores', NULL, NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_errores', 'archivo', 'varchar:255', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_errores', 'fecha_archivo', NULL, 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_errores', 'motivo', 'varchar:255', 'creacionPortatiles.sql', NULL),
+    ('COLUMNA', 'smss_errores', 'creado_en', NULL, 'creacionPortatiles.sql', NULL),
     ('FUNCION', 'fn_formato_telefono', NULL, 'p_telefono', '02_procedimientos.sql', 'e81ff0d30771165129f5094de7b8edfc'),
     ('PROCEDIMIENTO', 'sp_geo_paises_insertar', NULL, 'IN p_cod_pais, IN p_nombre_pais', '02_procedimientos.sql', '3cd3eb175418d8cc224320eed5748a67'),
     ('PROCEDIMIENTO', 'sp_geo_paises_actualizar', NULL, 'IN p_cod_pais, IN p_nombre_pais', '02_procedimientos.sql', '01a79361c1a7c12aaeba9546af483cdd'),
@@ -711,6 +743,19 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('PROCEDIMIENTO', 'sp_internet_archivos_eliminar', NULL, 'IN p_id, IN p_num_linea', 'procedimientosInternet.sql', '4f01d5da7d6a780a02d15e32d00ddd3b'),
     ('PROCEDIMIENTO', 'sp_internet_archivos_obtener', NULL, 'IN p_id, IN p_num_linea', 'procedimientosInternet.sql', '37938da08e7a211667e2bc48aefd8947'),
     ('PROCEDIMIENTO', 'sp_internet_archivos_listar', NULL, 'IN p_id, IN p_tipo_arch', 'procedimientosInternet.sql', 'cebf45f3b7eae4b4e4e3ac9139798aa4'),
+    ('FUNCION', 'fn_smss_id_equipo', NULL, 'p_cod_pais, p_num_celular, p_nom_equipo', 'procedimientosPortatiles.sql', '029660850ecf1c85025144dee81a6fe8'),
+    ('PROCEDIMIENTO', 'sp_smss_configuracion_obtener', NULL, NULL, 'procedimientosPortatiles.sql', 'ba6ea946426f2e43d8afce1a34f3c4f1'),
+    ('PROCEDIMIENTO', 'sp_smss_configuracion_actualizar', NULL, 'IN p_ruta, IN p_lectura_automatica', 'procedimientosPortatiles.sql', 'e42b74ddb4693074d75dd554bc3c5b85'),
+    ('PROCEDIMIENTO', 'sp_smss_lectura_registrar', NULL, 'IN p_archivos, IN p_nuevos, IN p_error', 'procedimientosPortatiles.sql', '38633cd199874acd150b7b987d899c81'),
+    ('PROCEDIMIENTO', 'sp_smss_conocidos', NULL, 'IN p_desde', 'procedimientosPortatiles.sql', '198a46883aefaf853b028eb8de35f260'),
+    ('PROCEDIMIENTO', 'sp_smss_insertar', NULL, 'IN p_archivo, IN p_fecha_archivo, IN p_cod_pais, IN p_num_celular, IN p_fecha_hora_envio, IN p_fecha_hora_recibido, IN p_imei, IN p_nom_equipo, IN p_coordenadas_gps, IN p_latitud, IN p_longitud, IN p_mensaje, IN p_texto, OUT p_id', 'procedimientosPortatiles.sql', 'a3e03e8f35f1aa594ffb222ca9dedac3'),
+    ('PROCEDIMIENTO', 'sp_smss_vincular', NULL, NULL, 'procedimientosPortatiles.sql', 'de4a2e5e6851c41d72584046d058cbe4'),
+    ('PROCEDIMIENTO', 'sp_smss_listar', NULL, 'IN p_nom_equipo, IN p_id_equipo, IN p_desde, IN p_hasta, IN p_limite', 'procedimientosPortatiles.sql', '9a89f784e47a2a87f28b6a640b4cc130'),
+    ('PROCEDIMIENTO', 'sp_smss_obtener', NULL, 'IN p_id', 'procedimientosPortatiles.sql', '27296f24000a2190903c5ec600cf184b'),
+    ('PROCEDIMIENTO', 'sp_smss_portatiles', NULL, 'IN p_buscar', 'procedimientosPortatiles.sql', '762938c65ff9c9c1db58bd77008ec173'),
+    ('PROCEDIMIENTO', 'sp_smss_errores_registrar', NULL, 'IN p_archivo, IN p_fecha_archivo, IN p_motivo', 'procedimientosPortatiles.sql', '87092efae399738ad14f6ca2f8528b3c'),
+    ('PROCEDIMIENTO', 'sp_smss_errores_listar', NULL, NULL, 'procedimientosPortatiles.sql', '7fbc4dab73fac5828b349192dcdee0e1'),
+    ('PROCEDIMIENTO', 'sp_smss_errores_borrar', NULL, 'IN p_archivo', 'procedimientosPortatiles.sql', '7787d51a142f9e206d2683874031c9be'),
     ('DISPARADOR', 'trg_geo_distritos_cp_ins', 'geo_distritos', NULL, '02_procedimientos.sql', '7929e142782918ab014c6bd8704efa9a'),
     ('DISPARADOR', 'trg_geo_distritos_cp_upd', 'geo_distritos', NULL, '02_procedimientos.sql', 'db352b806638fa82908a1e5b689756dc'),
     ('DISPARADOR', 'trg_personas_cp_ins', 'personas', NULL, '02_procedimientos.sql', 'f70a525df46dd3e4fdd8f9ebb64fa5b4'),
@@ -937,6 +982,11 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('DISPARADOR', 'trg_aud_internet_servicios_ins', 'internet_servicios', NULL, 'procedimientosInternet.sql', '8c21d35f68bf1373052fca239941bd4f'),
     ('DISPARADOR', 'trg_aud_internet_servicios_upd', 'internet_servicios', NULL, 'procedimientosInternet.sql', '4f3afcd960599e22098496300094bc7c'),
     ('DISPARADOR', 'trg_aud_internet_servicios_del', 'internet_servicios', NULL, 'procedimientosInternet.sql', '377d983640ffd8aeff69558e375e46b7'),
+    ('DISPARADOR', 'trg_mayus_smss_ins', 'smss', NULL, 'procedimientosPortatiles.sql', '679f8318b4089ea076f5abe1f44f668e'),
+    ('DISPARADOR', 'trg_valida_smss_ins', 'smss', NULL, 'procedimientosPortatiles.sql', '9856a4146d7ad46352ba7bbee883de35'),
+    ('DISPARADOR', 'trg_valida_smss_configuracion_ins', 'smss_configuracion', NULL, 'procedimientosPortatiles.sql', 'f4c6af2768ed325bfaf18af0e2139d2a'),
+    ('DISPARADOR', 'trg_valida_smss_configuracion_upd', 'smss_configuracion', NULL, 'procedimientosPortatiles.sql', 'f4c6af2768ed325bfaf18af0e2139d2a'),
+    ('DISPARADOR', 'trg_aud_smss_configuracion_upd', 'smss_configuracion', NULL, 'procedimientosPortatiles.sql', '6605af75c83f39ea8f2d43ff9e173d6e'),
     ('INDICE', 'idx_aud_tabla_llave', 'aud_auditorias', NULL, 'creacionDispositivo.sql', NULL),
     ('INDICE', 'idx_logev_nombre_equipo', 'log_eventos', NULL, 'creacionLogs.sql', NULL),
     ('INDICE', 'idx_corlis_origen', 'cor_listas', NULL, 'creacionCorreo.sql', NULL),
@@ -960,6 +1010,7 @@ INSERT INTO rev_esperado (tipo, nombre, detalle, valor, archivo, huella) VALUES
     ('DATOS', 'modelos', NULL, '9', 'insercionDispositivos.sql', NULL),
     ('DATOS', 'procesadores', NULL, '2', 'insercionDispositivos.sql', NULL),
     ('DATOS', 'sis_operativos', NULL, '15', 'insercionDispositivos.sql', NULL),
+    ('DATOS', 'smss_configuracion', NULL, '1', 'insercionPortatiles.sql', NULL),
     ('DATOS', 'tipo_archivos', NULL, '10', 'insercionDispositivos.sql', NULL),
     ('DATOS', 'tipo_archivos', NULL, '11', 'insercionInternet.sql', NULL),
     ('DATOS', 'tipo_equipos', NULL, '28', 'insercionDispositivos.sql', NULL),
@@ -1144,7 +1195,7 @@ SELECT 'AVISO', CONCAT(IF(r.ROUTINE_TYPE = 'FUNCTION', 'Función ', 'Procedimien
  WHERE r.ROUTINE_SCHEMA = DATABASE()
    -- Solo los de estos módulos: si la base tiene otros, de una versión
    -- anterior del modelo de datos, no se cuentan aquí.
-   AND r.ROUTINE_NAME REGEXP '^(sp_(personas|usr|cat|geo|prv|aud|pad|equipos|archivos|categoria|dir|edificios|estado|firmwares|marcas|modelos|num|procesadores|puertos|sis|tipo|log|cor|internet)_|fn_(formato_telefono|formato_mac|categoria_por_nombre|rotulo_puerto|internet_red_error)$)'
+   AND r.ROUTINE_NAME REGEXP '^(sp_(personas|usr|cat|geo|prv|aud|pad|equipos|archivos|categoria|dir|edificios|estado|firmwares|marcas|modelos|num|procesadores|puertos|sis|tipo|log|cor|internet|smss)_|fn_(formato_telefono|formato_mac|categoria_por_nombre|rotulo_puerto|internet_red_error|smss_id_equipo)$)'
    AND NOT EXISTS (SELECT 1 FROM rev_esperado e
                     WHERE e.tipo IN ('PROCEDIMIENTO', 'FUNCION') AND e.nombre = r.ROUTINE_NAME);
 

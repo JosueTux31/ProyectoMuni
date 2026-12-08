@@ -9,3 +9,4 @@ respaldos/
 verificar_archivos.sh
 subir_*.sh
 recibir.py
+**/frontend/vendor/

@@ -1,9 +1,9 @@
-# Gestión municipal: usuarios y proveedores + equipos municipales + análisis de logs + correo institucional + licencias y reportes + enlaces de internet
+# Gestión municipal: usuarios y proveedores + equipos municipales + análisis de logs + correo institucional + licencias y reportes + enlaces de internet + ubicación de portátiles
 
-Este proyecto es el sistema separado por módulos, ya con los seis:
+Este proyecto es el sistema separado por módulos, ya con los siete:
 **usuarios y proveedores**, **equipos municipales** (con los switches y sus
 puertos), **análisis de logs**, **correo institucional**, **licencias y
-reportes** y **enlaces de internet**.
+reportes**, **enlaces de internet** y **ubicación de portátiles**.
 
 | Parte        | Contenido |
 |--------------|-----------|
@@ -17,8 +17,9 @@ reportes** y **enlaces de internet**.
 | `apps/logs`         | Análisis de logs: importación de Sophos Firewall, del listado de Microclaudia y de las concesiones del DHCP; filtro estilo Wireshark, tablero, comparación, intrusos en la red, equipos sin agente y cruce con el inventario |
 | `apps/correo`       | Correo institucional: la cuenta con que se envían los avisos, avisos al personal con adjuntos, y listas de correos de Google Workspace y Sophos Email comparadas con el personal |
 | `apps/internet`     | Enlaces de internet: el servicio de cada proveedor con su red, máscara, gateway, broadcast y edificio, y sus archivos de configuración de red, infografías de red y notas |
+| `apps/portatiles`   | Ubicación de portátiles: lectura de los mensajes SMS de la carpeta del módem, recorridos en el mapa y exportación a GeoJSON, KML y CSV |
 | `frontend`          | La página web (se abre en `/app/`); licencias y reportes es solo pantallas, en `frontend/js/licencias.js` |
-| `sql`               | Scripts de la base de datos de los seis módulos |
+| `sql`               | Scripts de la base de datos de los siete módulos |
 
 ## Módulos
 
@@ -30,6 +31,7 @@ reportes** y **enlaces de internet**.
 | 4. Correo institucional | incluido | `modulo-correo`, unida a `modular` |
 | 5. Licencias y reportes | incluido | `modulo-licencias`, unida a `modular` |
 | 6. Enlaces de internet | incluido | `modulo-internet`, unida a `modular` |
+| 7. Ubicación de portátiles | incluido | `modulo-portatiles`, unida a `modular` |
 
 Los ajustes que se hicieron después a los módulos 1 y 2 están en `modular`,
 cada uno en su propio commit: «Módulo 1: menú sin Nuevo usuario ni Nuevo
@@ -89,6 +91,50 @@ red, infografías de red y notas, con vista previa como los documentos de los
 equipos. En la lista, al buscar una dirección IP se ve de qué enlace es. Lo
 consultan todos los usuarios; lo cambian los administradores.
 
+Ubicación de portátiles muestra en el mapa dónde están las portátiles. Cada
+portátil envía su ubicación por SMS al módem del servidor, y smstools deja
+cada mensaje como un archivo de texto en `/var/spool/sms/incoming`. El
+sistema lee esa carpeta: ordena los archivos por fecha, como `ls -lt`, del
+más viejo al más nuevo, lee cada mensaje nuevo y lo guarda en la tabla
+`smss`. No mueve ni borra los archivos. De cada mensaje toma:
+
+- el número de celular con el código de país (`From`), separado en
+  `cod_pais` y `num_celular`
+- la fecha y hora de envío (`Sent`) y de recibido (`Received`)
+- el IMEI (`IMEI`). Ojo: el IMEI y el IMSI del encabezado son los del módem
+  que recibió el mensaje, no los de la portátil
+- el nombre de la portátil, que es la línea antes de las coordenadas
+- las coordenadas GPS como vienen, por ejemplo `10.0741820, -84.3109640`,
+  y además separadas en latitud y longitud para el mapa
+- el texto que venga después de las coordenadas
+
+Cada mensaje se vincula solo con su equipo de Equipos municipales
+(`id_equipo`): primero por el número de su línea móvil y, si no, por el
+nombre del equipo. Las portátiles que no están registradas igual se ven en
+el mapa, como «Sin registrar».
+
+La carpeta se configura en Ubicación de portátiles → Lectura de mensajes.
+Si los mensajes llegan a otro servidor, por ejemplo LD12-SRV-02, esa carpeta
+se monta en este servidor, por NFS o sshfs, de solo lectura, y en la
+configuración va la ruta donde quedó montada. El usuario con que corre el
+sistema debe poder leer la carpeta y sus archivos. Los mensajes nuevos se
+leen solos cada minuto con `python manage.py leer_sms`, que el instalador
+deja programado con `gestion-municipal-sms.timer`, y también con el botón
+«Leer ahora». Los archivos que no se pueden leer quedan en una lista con el
+motivo, y no se vuelven a intentar hasta que se pida «Volver a leer».
+
+En «Recorridos» se elige una portátil, o todas, y un rango de fecha y hora,
+y el mapa dibuja sus puntos en orden cronológico, unidos por una línea, con
+el primero y el último marcados y un color para cada portátil. Cada punto abre en Google Maps, y el
+recorrido de una portátil también. Lo que se ve se exporta a GeoJSON o KML,
+que se abren en QGIS o Google Earth, y a CSV. El mapa es de OpenStreetMap.
+La biblioteca Leaflet se carga de este mismo servidor si se bajó con
+`python manage.py descargar_leaflet`, que el instalador ejecuta; si no, de
+internet, de `unpkg.com`. La copia queda en `frontend/vendor`, que no va a
+Git. Sin internet la página muestra la lista de puntos con sus enlaces a
+Google Maps, sin el mapa. Lo consultan todos los usuarios; la carpeta, el botón «Leer ahora», la
+lista de errores y el historial son de los administradores.
+
 La migración desde el modelo de datos anterior (`00_cambio_de_modelo.sql` y
 `migrarDispositivos.sql`) se queda en la rama `main`: se usa una sola vez y
 la base del servidor ya la tiene.
@@ -96,7 +142,7 @@ la base del servidor ya la tiene.
 ## Base de datos
 
 Usa la misma base `gestion_redes` que el sistema completo y crea lo de
-los seis módulos: 50 tablas, 261 procedimientos, 5 funciones y 226
+los siete módulos: 53 tablas, 273 procedimientos, 6 funciones y 231
 disparadores. El módulo de licencias no agrega nada a la base.
 
 El módulo de enlaces de internet agrega la tabla `internet_servicios` y
@@ -118,6 +164,14 @@ podrían aparecer los archivos del enlace de internet que tenga el mismo
 número. Si pasa, basta con ejecutar otra vez `reinstalar_base.sh` de este
 sistema.
 
+El módulo de ubicación de portátiles agrega tres tablas: `smss`, con los
+mensajes leídos, `smss_configuracion`, con la carpeta y el resultado de la
+última lectura, y `smss_errores`, con los archivos que no se pudieron leer.
+Además de las columnas pedidas, `smss` guarda la latitud y la longitud por
+separado para el mapa, el texto del mensaje, el nombre y la fecha del
+archivo, para no leer dos veces el mismo. `id_equipo` es llave foránea a
+`equipos`: si se borra el equipo, el mensaje queda sin vincular.
+
 ```bash
 cd sql
 bash reinstalar_base.sh               # crea o actualiza; conserva los datos y saca un respaldo antes
@@ -132,10 +186,19 @@ Orden de los scripts (lo sigue `reinstalar_base.sh`):
 3. `logs/creacionLogs.sql`, `procedimientosLogs.sql` e `insercionLogs.sql`: análisis de logs
 4. `correo/creacionCorreo.sql` y `procedimientosCorreo.sql`: correo institucional
 5. `internet/creacionInternet.sql`, `procedimientosInternet.sql` e `insercionInternet.sql`: enlaces de internet
+6. `portatiles/creacionPortatiles.sql`, `procedimientosPortatiles.sql` e `insercionPortatiles.sql`: ubicación de portátiles
 
 Datos de ejemplo, opcionales: `mariadb -u admin_db -p < sql/pruebas/poblarDatosEjemplo.sql`.
 Trae 17 departamentos, 17 funcionarios, 7 proveedores, 53 equipos, 38
-puertos de switches y 5 enlaces de internet. Los quita `sql/pruebas/borrarDatosEjemplo.sql`.
+puertos de switches, 5 enlaces de internet y 24 mensajes SMS con la
+ubicación de 3 portátiles. Los quita `sql/pruebas/borrarDatosEjemplo.sql`.
+
+Mensajes SMS de ejemplo, opcionales: la carpeta `sql/pruebas/sms_ejemplo`
+tiene 7 archivos con el formato de smstools, inventados: 6 con el recorrido
+de una portátil y 1 sin coordenadas, que queda en la lista de errores. Para
+probar la lectura sin módem, ponga esa carpeta en Lectura de mensajes y
+presione «Leer ahora». Los mensajes que se lean de ahí también los quita
+`borrarDatosEjemplo.sql`.
 
 Datos de prueba del DHCP, opcionales: `sql/pruebas/cargaPruebaEquipos.sql`
 registra la mitad de los equipos de la lista del DHCP del 26/10/2026, para
@@ -155,6 +218,8 @@ pip install -r requirements.txt                       # solo si es un entorno nu
 cd sql && bash reinstalar_base.sh && cd ..
 python manage.py inicializar --usuario admin          # solo si la base no tiene usuarios
 python manage.py runserver 0.0.0.0:8002
+python manage.py leer_sms                             # lee los mensajes SMS nuevos; el instalador lo programa cada minuto
+python manage.py descargar_leaflet                    # deja Leaflet en este servidor para que el mapa cargue más rápido
 ```
 
 La página queda en `http://<servidor>:8002/app/` y la documentación de la
@@ -173,6 +238,18 @@ y `MUNI_MAX_MB_CORREO` para el total de los adjuntos de un aviso.
 
 Para enviar avisos, el servidor debe poder conectarse al servidor de correo
 de la cuenta, por ejemplo `smtp.gmail.com` en el puerto 587.
+
+Sin el instalador, la lectura automática de los mensajes SMS se programa
+con cron, con el mismo usuario que corre el sistema:
+
+```bash
+* * * * * cd ~/repo_muni/backend && <carpeta del entorno de Python>/bin/python manage.py leer_sms >/dev/null 2>&1
+```
+
+Para ver el mapa, la computadora que abre la página necesita internet: el
+fondo del mapa viene de OpenStreetMap. Sin el instalador, ejecute una vez
+`python manage.py descargar_leaflet` para que Leaflet se cargue de este
+servidor y no de `unpkg.com`.
 
 ## API
 
@@ -215,3 +292,12 @@ Enlaces de internet (consultar: todos; cambios e historial: administradores):
 
 - `/api/internet/enlaces/` con los filtros `id_proveedor`, `id_predio` y `buscar` (texto o una dirección IP)
 - `/api/internet/enlaces/<id>/` con `historial/`, y `archivos/` con `<n>/`, `<n>/archivo/` y `<n>/vista-previa/`
+
+Ubicación de portátiles (consultar: todos; carpeta, lectura y errores: administradores):
+
+- `/api/portatiles/portatiles/` con la última ubicación de cada portátil, y el filtro `buscar`
+- `/api/portatiles/mensajes/` en orden cronológico, con los filtros `nom_equipo` (sin él, todas las portátiles), `id_equipo`, `desde`, `hasta` y `limite`
+- `/api/portatiles/mensajes/<id>/` y `mensajes/exportar/?formato=geojson`, `kml` o `csv`, con los mismos filtros
+- `/api/portatiles/configuracion/` (GET y PUT) y `configuracion/probar/`
+- `/api/portatiles/leer/` (POST) lee ahora los mensajes nuevos
+- `/api/portatiles/errores/`; con DELETE en `errores/` o en `errores/<archivo>/` se vuelven a leer
